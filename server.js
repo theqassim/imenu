@@ -264,7 +264,7 @@ const restrictTo = (...roles) => {
     getRestaurantBySlug: (slug) => one(supabase.from("restaurants").select("*, owner:users(active, subscriptionExpires)").eq("slug", slug).maybeSingle()),
     getRestaurantById: (id) => one(supabase.from("restaurants").select("*, owner:users(active, subscriptionExpires)").eq("_id", id).maybeSingle()),
     getRestaurantByOwner: (ownerId) => one(supabase.from("restaurants").select("*, owner:users(active, subscriptionExpires)").eq("owner", ownerId).maybeSingle()),
-    getProducts: async (restaurantId) => { const { data, error } = await supabase.from("products").select("_id, name, price, sizes, category, isAvailable").eq("restaurant", restaurantId); if (error) throw error; return data || []; },
+    getProducts: async (restaurantId) => { const { data, error } = await supabase.from("products").select("_id, name, price, sizes, category, isAvailable, image").eq("restaurant", restaurantId); if (error) throw error; return data || []; },
     writeCustomUI: (id, fn) => require("./custom-ui-write").writeCustomUI(supabase, id, fn),
     updateRestaurantCustomUI: async (id, customUI) => { const { error } = await supabase.from("restaurants").update({ customUI }).eq("_id", id); if (error) throw error; },
   };
@@ -1117,7 +1117,11 @@ app.get("/api/v1/restaurants/:slug", async (req, res) => {
     const { data: products } = await supabase.from('products').select('*').eq('restaurant', restaurant._id).order('sortOrder', { ascending: true }).order('createdAt', { ascending: false });
     const { data: categories } = await supabase.from('categories').select('*').eq('restaurant', restaurant._id).order('sort_order', { ascending: true });
 
-    res.status(200).json({ status: "success", data: { restaurant, menu: products || [], categories: categories || [], warning } });
+    // Sold out today (set from the POS): the product stays on the menu but cannot be ordered.
+    const soldOutSet = new Set(Array.isArray(restaurant.customUI && restaurant.customUI.soldOut) ? restaurant.customUI.soldOut.map(String) : []);
+    const menu = (products || []).map((p) => Object.assign({}, p, { soldOut: soldOutSet.has(String(p._id)) }));
+
+    res.status(200).json({ status: "success", data: { restaurant, menu, categories: categories || [], warning } });
   } catch (err) {
     res.status(400).json({ message: err.message });
   }

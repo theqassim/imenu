@@ -102,6 +102,23 @@ function normalizeDeliveryConfig(raw) {
   return { types, zones };
 }
 const deliveryConfigOf = (restaurant) => normalizeDeliveryConfig(restaurant && restaurant.customUI && restaurant.customUI.deliveryConfig);
+
+// ---- online menu: which products the kitchen marked as sold out today (stored in customUI.soldOut) ----
+// A sold-out product stays on the customer menu with a "غير متوفر حاليا" ribbon; it just cannot be ordered.
+const MAX_SOLDOUT = 2000;
+const isProductId = (v) => /^[A-Za-z0-9_-]{1,64}$/.test(String(v == null ? "" : v));
+function normalizeSoldOutList(raw) {
+  const out = [];
+  const seen = new Set();
+  for (const v of Array.isArray(raw) ? raw.slice(0, MAX_SOLDOUT) : []) {
+    const id = typeof v === "string" ? v.trim() : "";
+    if (!isProductId(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+const soldOutOf = (restaurant) => new Set(normalizeSoldOutList(restaurant && restaurant.customUI && restaurant.customUI.soldOut));
 // What the public menu may offer right now. Delivery needs the POS online, the switch on and at least one zone.
 function orderOptions(restaurant, posOnline) {
   const c = deliveryConfigOf(restaurant);
@@ -114,12 +131,14 @@ function buildOrder({ restaurant, products, body, now = Date.now(), posOnline = 
   if (rawItems.length === 0) return { error: "السلة فاضية", code: "EMPTY" };
   if (rawItems.length > MAX_ITEMS) return { error: "عدد الأصناف كبير", code: "TOO_MANY" };
   const byId = new Map(products.map((p) => [String(p._id), p]));
+  const soldOut = soldOutOf(restaurant);
   const items = [];
   let subTotal = 0;
   for (const it of rawItems) {
     const product = byId.get(String(it && it.productId));
     if (!product) return { error: "في صنف مش موجود في المنيو", code: "UNKNOWN_PRODUCT" };
     if (product.isAvailable === false) return { error: "في صنف مش متاح دلوقتي", code: "UNAVAILABLE", productId: product._id };
+    if (soldOut.has(String(product._id))) return { error: "في صنف خلص دلوقتي", code: "SOLD_OUT", productId: product._id };
     const qty = Math.floor(Number(it.qty));
     if (!Number.isFinite(qty) || qty < 1 || qty > MAX_QTY) return { error: "الكمية غير صحيحة", code: "BAD_QTY" };
     const unit = unitPriceFor(product, it.sizeName || null, restaurant.offers, now);
@@ -458,6 +477,53 @@ function createLiveOrders({ app, io, pool, db: dbIn, store, protect, restrictTo,
         reply({ ok: true, config: cfg });
       } catch (e) { reply({ ok: false, code: "ERROR", message: "حصلت مشكلة" }); }
     });
+    // The POS reads the online menu (same products the customer sees) and marks a product as sold out / available again.
+    // The id comes from the socket's own restaurant, never from the message, so one POS cannot touch another's menu.
+    socket.on("menu:list", async (msg, cb) => {
+      const reply = typeof cb === "function" ? cb : () => {};
+      try {
+        const restaurant = await store.getRestaurantById(rid);
+        if (!restaurant) return reply({ ok: false, code: "ERROR", message: "المكان غير موجود" });
+        const products = await store.getProducts(rid);
+        const sold = soldOutOf(restaurant);
+        const list = (Array.isArray(products) ? products : []).map((p) => ({
+          id: String(p._id),
+          name: p.name && typeof p.name === "object" ? { ar: cleanText(p.name.ar, 120), en: cleanText(p.name.en, 120) } : { ar: cleanText(p.name, 120), en: "" },
+          category: cleanText(p.category, 120),
+          price: Number(p.price) || 0,
+          sizes: Array.isArray(p.sizes) ? p.sizes.slice(0, 20).map((z) => ({ name: cleanText(z && z.name, 40), price: Number(z && z.price) || 0 })) : [],
+          image: typeof p.image === "string" && /^https?:\/\//.test(p.image) ? p.image.slice(0, 400) : "",
+          isAvailable: p.isAvailable !== false,
+          soldOut: sold.has(String(p._id)),
+        }));
+        reply({ ok: true, products: list, soldOutCount: list.filter((p) => p.soldOut).length, at: Date.now() });
+      } catch (e) { reply({ ok: false, code: "ERROR", message: "حصلت مشكلة" }); }
+    });
+    socket.on("menu:soldout:set", async (msg, cb) => {
+      const reply = typeof cb === "function" ? cb : () => {};
+      try {
+        if (!store.writeCustomUI) return reply({ ok: false, code: "UNSUPPORTED", message: "غير مدعوم" });
+        const productId = msg && typeof msg.productId === "string" ? msg.productId.trim() : "";
+        const want = msg && msg.soldOut;
+        if (!isProductId(productId) || typeof want !== "boolean") return reply({ ok: false, code: "BAD_VALUE", message: "قيمة غير صالحة" });
+        const products = await store.getProducts(rid);
+        if (!(Array.isArray(products) ? products : []).some((p) => String(p._id) === productId)) {
+          return reply({ ok: false, code: "NOT_FOUND", message: "الصنف مش في منيو المكان" });
+        }
+        let next = [];
+        const r = await store.writeCustomUI(rid, (ui) => {
+          const cur = normalizeSoldOutList(ui.soldOut);
+          next = cur.filter((id) => id !== productId);
+          if (want) next.push(productId);
+          const n = { ...ui };
+          if (next.length) n.soldOut = next; else delete n.soldOut;
+          return n;
+        });
+        if (!r || !r.ok) return reply({ ok: false, code: "CONFLICT", message: "حصل تعديل تاني، حاول تاني" });
+        if (io) io.to(String(rid)).emit("menu_soldout_updated", { productId, soldOut: want });
+        reply({ ok: true, productId, soldOut: want, count: next.length });
+      } catch (e) { reply({ ok: false, code: "ERROR", message: "حصلت مشكلة" }); }
+    });
     // The POS reports what happened to an online order (accepted / rejected / done); the customer's "My orders" reads it.
     socket.on("order:status", async (msg, cb) => {
       const reply = typeof cb === "function" ? cb : () => {};
@@ -679,4 +745,4 @@ function createLiveOrders({ app, io, pool, db: dbIn, store, protect, restrictTo,
   return { ensureSchema, deliver, connections, buildOrder };
 }
 
-module.exports = { createLiveOrders, normalizePlayUrl, normalizeAppTheme, buildOrder, normalizeDeliveryConfig, orderOptions, generateKey, sha256 };
+module.exports = { createLiveOrders, normalizePlayUrl, normalizeAppTheme, buildOrder, normalizeDeliveryConfig, orderOptions, normalizeSoldOutList, soldOutOf, generateKey, sha256 };

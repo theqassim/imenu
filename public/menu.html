@@ -381,6 +381,35 @@
         color: #fff;
         border-color: var(--primary);
       }
+      .prod-card.is-soldout .prod-img {
+        filter: grayscale(1);
+        opacity: 0.55;
+      }
+      .prod-card.is-soldout .prod-title,
+      .prod-card.is-soldout .prod-price,
+      .prod-card.is-soldout .prod-desc,
+      .prod-card.is-soldout .prod-sizes-display {
+        opacity: 0.6;
+      }
+      .prod-card.is-soldout .add-btn {
+        opacity: 0.5;
+        cursor: not-allowed;
+        border-style: dashed;
+      }
+      .soldout-ribbon {
+        position: absolute;
+        top: 8px;
+        inset-inline-start: 8px;
+        z-index: 3;
+        background: rgba(18, 18, 18, 0.86);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        padding: 3px 9px;
+        border-radius: 999px;
+        pointer-events: none;
+        white-space: nowrap;
+      }
 
       .cart-bar {
         position: fixed;
@@ -2828,7 +2857,7 @@
             closeCart();
           }
           if (data.code === "TYPE_DISABLED") await refreshLiveStatus(true);
-          if (data.code === "UNKNOWN_PRODUCT" || data.code === "UNAVAILABLE" || data.code === "BAD_SIZE") loadMenu();
+          if (data.code === "UNKNOWN_PRODUCT" || data.code === "UNAVAILABLE" || data.code === "SOLD_OUT" || data.code === "BAD_SIZE") loadMenu();
           Swal.fire("تنبيه", data.message || "حدثت مشكلة، حاول مرة أخرى", "warning");
         } catch (err) {
           Swal.fire("خطأ", "حدث مشكلة في الاتصال، حاول مرة أخرى", "error");
@@ -3010,21 +3039,23 @@
 
           if (NEW_DESIGN) sectionHTML += '<div class="nd-items">';
           items.forEach((p) => {
+            const isSoldOut = p.soldOut === true;
             const imgHTML =
               p.image && p.image !== ""
-                ? `<img src="${p.image}" class="prod-img" onclick="addToCart('${p._id}')" loading="lazy">`
+                ? `<img src="${p.image}" class="prod-img" ${isSoldOut ? "" : `onclick="addToCart('${p._id}')"`} loading="lazy">`
                 : "";
 
             const hasDiscount =
               p.oldPrice && Number(p.oldPrice) > Number(p.price);
 
-const clickableAction = (p.sizes && p.sizes.length > 0) ? `onclick="showSizeSelectionModal(JSON.parse(decodeURIComponent('${encodeURIComponent(JSON.stringify(p))}')))"` : "";
+const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick="showSizeSelectionModal(JSON.parse(decodeURIComponent('${encodeURIComponent(JSON.stringify(p))}')))"` : "";
 
                     sectionHTML += `
-                        <div class="prod-card" data-name="${p.name.ar}" ${clickableAction} style="${p.sizes && p.sizes.length > 0 ? 'cursor:pointer;' : ''}">
+                        <div class="prod-card${isSoldOut ? " is-soldout" : ""}" data-name="${p.name.ar}" ${clickableAction} style="${!isSoldOut && p.sizes && p.sizes.length > 0 ? 'cursor:pointer;' : ''}">
 
 
                             ${imgHTML}
+                            ${isSoldOut ? `<div class="soldout-ribbon">${isEn() ? "Currently unavailable" : "غير متوفر حاليا"}</div>` : ""}
 
                             <div class="prod-content">
                             <div style="flex:1">
@@ -3051,11 +3082,15 @@ const clickableAction = (p.sizes && p.sizes.length > 0) ? `onclick="showSizeSele
                 ${hasDiscount ? `<span style="text-decoration:line-through; color:var(--text-sub); font-size:12px; margin-left:5px; opacity:0.7">${p.oldPrice}</span>` : ""}
                 <span>${p.price} <small style="font-size:11px">ج.م</small></span>
             </div>
-            ${storeSettings.mode !== "view_only" ? `
+            ${storeSettings.mode !== "view_only" ? (isSoldOut ? `
+                <button class="add-btn" disabled aria-disabled="true">
+                    <i class="fas fa-ban"></i>
+                </button>
+            ` : `
                 <button class="add-btn" id="btn-${p._id}" onclick="addToCart('${p._id}')">
                     <i class="fas fa-plus"></i>
                 </button>
-            ` : ""}
+            `) : ""}
         </div>`
     }
 </div>
@@ -3133,6 +3168,11 @@ const clickableAction = (p.sizes && p.sizes.length > 0) ? `onclick="showSizeSele
 
       function addToCart(id, sizeName = null, sizePrice = null) {
         if (storeSettings.mode === "view_only") return;
+        const _sold = (window.__rawMenu || []).find((x) => x && x._id === id);
+        if (_sold && _sold.soldOut === true) {
+          Swal.fire({ toast: true, position: "bottom-start", icon: "warning", title: isEn() ? "Currently unavailable" : "الصنف ده غير متوفر حاليا", showConfirmButton: false, timer: 2200 });
+          return;
+        }
 
         // Cart buttons pass a line key, which includes the size for variants.
         if (cart[id] && cart[id].isSizeVariant && !sizeName) {
@@ -4032,6 +4072,10 @@ const clickableAction = (p.sizes && p.sizes.length > 0) ? `onclick="showSizeSele
         auth: {
           token: sessionStorage.getItem("ownerToken"),
         },
+      });
+
+      socket.on("menu_soldout_updated", () => {
+        loadMenu();
       });
 
       socket.on("menu_updated", () => {
