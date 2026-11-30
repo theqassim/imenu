@@ -479,24 +479,39 @@ function createLiveOrders({ app, io, pool, db: dbIn, store, protect, restrictTo,
     });
     // The POS reads the online menu (same products the customer sees) and marks a product as sold out / available again.
     // The id comes from the socket's own restaurant, never from the message, so one POS cannot touch another's menu.
+    const buildMenuList = async () => {
+      const restaurant = await store.getRestaurantById(rid);
+      if (!restaurant) return null;
+      const products = await store.getProducts(rid);
+      const sold = soldOutOf(restaurant);
+      const list = (Array.isArray(products) ? products : []).map((p) => ({
+        id: String(p._id),
+        name: p.name && typeof p.name === "object" ? { ar: cleanText(p.name.ar, 120), en: cleanText(p.name.en, 120) } : { ar: cleanText(p.name, 120), en: "" },
+        category: cleanText(p.category, 120),
+        price: Number(p.price) || 0,
+        sizes: Array.isArray(p.sizes) ? p.sizes.slice(0, 20).map((z) => ({ name: cleanText(z && z.name, 40), price: Number(z && z.price) || 0 })) : [],
+        image: typeof p.image === "string" && /^https?:\/\//.test(p.image) ? p.image.slice(0, 400) : "",
+        isAvailable: p.isAvailable !== false,
+        soldOut: sold.has(String(p._id)),
+      }));
+      return { list, version: sha256(JSON.stringify(list)) };
+    };
+    // Cheap check for the POS: a fingerprint of the menu. The POS downloads the full list only when it differs from the one it saved.
+    socket.on("menu:version", async (msg, cb) => {
+      const reply = typeof cb === "function" ? cb : () => {};
+      try {
+        const m = await buildMenuList();
+        if (!m) return reply({ ok: false, code: "ERROR", message: "المكان غير موجود" });
+        reply({ ok: true, version: m.version, count: m.list.length });
+      } catch (e) { reply({ ok: false, code: "ERROR", message: "حصلت مشكلة" }); }
+    });
     socket.on("menu:list", async (msg, cb) => {
       const reply = typeof cb === "function" ? cb : () => {};
       try {
-        const restaurant = await store.getRestaurantById(rid);
-        if (!restaurant) return reply({ ok: false, code: "ERROR", message: "المكان غير موجود" });
-        const products = await store.getProducts(rid);
-        const sold = soldOutOf(restaurant);
-        const list = (Array.isArray(products) ? products : []).map((p) => ({
-          id: String(p._id),
-          name: p.name && typeof p.name === "object" ? { ar: cleanText(p.name.ar, 120), en: cleanText(p.name.en, 120) } : { ar: cleanText(p.name, 120), en: "" },
-          category: cleanText(p.category, 120),
-          price: Number(p.price) || 0,
-          sizes: Array.isArray(p.sizes) ? p.sizes.slice(0, 20).map((z) => ({ name: cleanText(z && z.name, 40), price: Number(z && z.price) || 0 })) : [],
-          image: typeof p.image === "string" && /^https?:\/\//.test(p.image) ? p.image.slice(0, 400) : "",
-          isAvailable: p.isAvailable !== false,
-          soldOut: sold.has(String(p._id)),
-        }));
-        reply({ ok: true, products: list, soldOutCount: list.filter((p) => p.soldOut).length, at: Date.now() });
+        const m = await buildMenuList();
+        if (!m) return reply({ ok: false, code: "ERROR", message: "المكان غير موجود" });
+        const list = m.list;
+        reply({ ok: true, products: list, soldOutCount: list.filter((p) => p.soldOut).length, version: m.version, at: Date.now() });
       } catch (e) { reply({ ok: false, code: "ERROR", message: "حصلت مشكلة" }); }
     });
     socket.on("menu:soldout:set", async (msg, cb) => {

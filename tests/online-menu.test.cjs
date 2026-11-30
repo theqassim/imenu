@@ -81,7 +81,13 @@ test("POS socket: list the online menu, toggle sold out, reject anything outside
     assert.strictEqual(list.products[2].isAvailable, false);
     assert.strictEqual(list.soldOutCount, 0);
 
+    const v1 = await call("menu:version", {});
+    assert.strictEqual(v1.ok, true);
+    assert.strictEqual(v1.version, list.version);
+    assert.strictEqual((await call("menu:version", {})).version, v1.version, "same menu -> same version");
+
     const off = await call("menu:soldout:set", { productId: "prod-1", soldOut: true });
+    assert.strictEqual((await call("menu:version", {})).version === v1.version, false, "a change moves the version");
     assert.strictEqual(off.ok, true);
     assert.strictEqual(off.soldOut, true);
     assert.deepStrictEqual(state.restaurant.customUI.soldOut, ["prod-1"]);
