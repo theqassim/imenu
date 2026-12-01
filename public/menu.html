@@ -396,6 +396,20 @@
         cursor: not-allowed;
         border-style: dashed;
       }
+      .size-soldout-tag { background:#fef3c7; color:#92400e; border-radius:999px; padding:1px 8px; font-size:11px; font-weight:800; white-space:nowrap; }
+      .nd-size-option.size-off { opacity:.55; cursor:not-allowed !important; }
+      .soldout-inline {
+        display: inline-block;
+        background: rgba(18, 18, 18, 0.86);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 999px;
+        margin-inline-start: 6px;
+        vertical-align: middle;
+        white-space: nowrap;
+      }
       .soldout-ribbon {
         position: absolute;
         top: 8px;
@@ -3055,11 +3069,11 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
 
 
                             ${imgHTML}
-                            ${isSoldOut ? `<div class="soldout-ribbon">${isEn() ? "Currently unavailable" : "غير متوفر حاليا"}</div>` : ""}
+                            ${isSoldOut && p.image && p.image !== "" ? `<div class="soldout-ribbon">${isEn() ? "Currently unavailable" : "غير متوفر حاليا"}</div>` : ""}
 
                             <div class="prod-content">
                             <div style="flex:1">
-                                <h3 class="prod-title"><span data-imenu-skip>${pickName(p)}</span>${hasDiscount ? `<span class="disc-tag">${isEn() ? "Sale" : "خصم"}${Number(p.oldPrice) > 0 && !(p.sizes && p.sizes.length) ? " " + Math.round((1 - Number(p.price) / Number(p.oldPrice)) * 100) + "%" : ""}</span>` : ""}</h3>
+                                <h3 class="prod-title"><span data-imenu-skip>${pickName(p)}</span>${isSoldOut && (!p.image || p.image === "") ? `<span class="soldout-inline">${isEn() ? "Currently unavailable" : "غير متوفر حاليا"}</span>` : ""}${hasDiscount ? `<span class="disc-tag">${isEn() ? "Sale" : "خصم"}${Number(p.oldPrice) > 0 && !(p.sizes && p.sizes.length) ? " " + Math.round((1 - Number(p.price) / Number(p.oldPrice)) * 100) + "%" : ""}</span>` : ""}</h3>
                                 ${pickDesc(p) ? `<p class="prod-desc" data-imenu-skip>${pickDesc(p)}</p>` : ""}
                             </div>
 
@@ -3067,12 +3081,12 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
     ${p.sizes && p.sizes.length > 0 ?
         `<div class="prod-sizes-display" style="margin-top:5px; border-top:1px dashed var(--border); padding-top:5px;">
             ${p.sizes.map(s => `
-                <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:2px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:2px;${s.soldOut ? ' opacity:.55;' : ''}">
                     <span style="color:var(--text-sub)">${s.name}:</span>
-                    <span style="color:var(--prod-price-color); font-weight:bold;">
+                    ${s.soldOut ? `<span class="size-soldout-tag">${isEn() ? "Unavailable" : "غير متوفر حاليا"}</span>` : `<span style="color:var(--prod-price-color); font-weight:bold;">
                         ${s.oldPrice > s.price ? `<span style="text-decoration:line-through; font-size:10px; opacity:0.6; margin-left:4px;">${s.oldPrice}</span>` : ""}
                         ${s.price} ج.م
-                    </span>
+                    </span>`}
                 </div>
             `).join('')}
         </div>${NEW_DESIGN ? `<span class="nd-size-hint">${isEn() ? 'Choose size' : 'اختار الحجم'} ‹</span>` : ''}`
@@ -3174,6 +3188,11 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
           return;
         }
 
+        if (_sold && sizeName && Array.isArray(_sold.sizes) && _sold.sizes.some((z) => z && z.name === sizeName && z.soldOut)) {
+          Swal.fire({ toast: true, position: "bottom-start", icon: "warning", title: isEn() ? "This size is currently unavailable" : "الحجم ده غير متوفر حاليا", showConfirmButton: false, timer: 2200 });
+          return;
+        }
+
         // Cart buttons pass a line key, which includes the size for variants.
         if (cart[id] && cart[id].isSizeVariant && !sizeName) {
           cart[id].qty++;
@@ -3223,7 +3242,7 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
 
       function showSizeSelectionModal(product) {
         if (NEW_DESIGN) {
-          let selected = 0;
+          let selected = Math.max(0, product.sizes.findIndex(function (z) { return !z.soldOut; }));
           Swal.fire({
             title: pickName(product),
             html: '<div id="nd-size-options"></div>',
@@ -3240,14 +3259,14 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
               product.sizes.forEach(function(sz,i) {
                 const b=document.createElement('button'); b.type='button'; b.className='nd-size-option';
                 b.style.cssText='display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:10px;text-align:start;font:inherit;cursor:pointer;gap:14px';
-                const label=document.createElement('span'); label.textContent='○ ' + sz.name;
+                const label=document.createElement('span'); label.textContent='○ ' + sz.name; if (sz.soldOut) { b.classList.add('size-off'); const tg=document.createElement('small'); tg.className='size-soldout-tag'; tg.textContent=(isEn()?'Unavailable':'غير متوفر حاليا'); label.append(document.createElement('br'),tg); }
                 const prices=document.createElement('span'); prices.style.cssText='display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:800';
                 if (Number(sz.oldPrice)>Number(sz.price)) {
                   const old=document.createElement('del'); old.textContent=sz.oldPrice; old.style.cssText='font-size:12px;color:#ac423a'; prices.appendChild(old);
                   const badge=document.createElement('small'); badge.textContent=(isEn()?'Save ':'خصم ') + Math.round((sz.oldPrice-sz.price)/sz.oldPrice*100)+'%'; badge.style.cssText='background:#faebe7;color:#ac423a;border-radius:999px;padding:3px 8px';label.append(document.createElement('br'),badge);
                 }
                 const val=document.createElement('span');val.textContent=sz.price+(isEn()?' EGP':' ج.م');val.style.color='var(--prod-price-color)';prices.appendChild(val);
-                b.append(label,prices);b.onclick=function(){selected=i;update();};buttons.push(b);list.appendChild(b);
+                b.append(label,prices);b.onclick=function(){ if (sz.soldOut) return; selected=i;update();};buttons.push(b);list.appendChild(b);
               });
               host.append(list);
               if (storeSettings.mode!=='view_only') { host.append(cta); cta.onclick=function(){const sz=product.sizes[selected];addToCart(product._id,sz.name,sz.price);}; }
@@ -3283,19 +3302,19 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
             priceDisplay = `<span style="color:var(--prod-price-color); font-weight:800; font-size:16px">${s.price} ج.م</span>`;
         }
 
-        const clickAction = (storeSettings.mode === "view_only") ? "" : `onclick="addToCart('${product._id}', '${s.name}', ${s.price})"`;
+        const clickAction = (storeSettings.mode === "view_only" || s.soldOut) ? "" : `onclick="addToCart('${product._id}', '${s.name}', ${s.price})"`;
 
         sizesHtml += `
             <div ${clickAction}
-                class="${btnClass} nd-size-option"
+                class="${btnClass} nd-size-option${s.soldOut ? ' size-off' : ''}"
                 style="${btnStyle} padding:12px 15px; border-radius:12px; display:flex; justify-content:space-between; align-items:center; cursor:${storeSettings.mode === "view_only" ? 'default' : 'pointer'}; width:100%; font-family:var(--font); margin-bottom:10px; position:relative; overflow:hidden;">
 
                 <div style="display:flex; flex-direction:column; align-items:flex-start; gap:5px;">
                     <span style="font-weight:800; font-size:15px">${s.name}</span>
-                    ${badgeHtml}
+                    ${s.soldOut ? `<span class="size-soldout-tag">${isEn() ? "Unavailable" : "غير متوفر حاليا"}</span>` : badgeHtml}
                 </div>
 
-                ${priceDisplay}
+                ${s.soldOut ? "" : priceDisplay}
             </div>
         `;
     });

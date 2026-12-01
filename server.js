@@ -1119,7 +1119,14 @@ app.get("/api/v1/restaurants/:slug", async (req, res) => {
 
     // Sold out today (set from the POS): the product stays on the menu but cannot be ordered.
     const soldOutSet = new Set(Array.isArray(restaurant.customUI && restaurant.customUI.soldOut) ? restaurant.customUI.soldOut.map(String) : []);
-    const menu = (products || []).map((p) => Object.assign({}, p, { soldOut: soldOutSet.has(String(p._id)) }));
+    const soldSizeSet = new Set(Array.isArray(restaurant.customUI && restaurant.customUI.soldOutSizes) ? restaurant.customUI.soldOutSizes.map(String) : []);
+    const menu = (products || []).map((p) => {
+      let sizes = p.sizes;
+      if (typeof sizes === "string") { try { sizes = JSON.parse(sizes); } catch (e) { sizes = []; } }
+      if (Array.isArray(sizes) && sizes.length) sizes = sizes.map((z) => Object.assign({}, z, { soldOut: soldSizeSet.has(String(p._id) + "::" + String(z && z.name)) }));
+      const allSold = Array.isArray(sizes) && sizes.length > 0 && sizes.every((z) => z.soldOut);
+      return Object.assign({}, p, { sizes: Array.isArray(sizes) ? sizes : p.sizes, soldOut: soldOutSet.has(String(p._id)) || allSold });
+    });
 
     res.status(200).json({ status: "success", data: { restaurant, menu, categories: categories || [], warning } });
   } catch (err) {

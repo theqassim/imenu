@@ -122,3 +122,43 @@ test("customer menu renders the ribbon, blocks the size modal and the add button
   assert.match(src, /menu_soldout_updated/);
   assert.match(src, /code === "SOLD_OUT"/);
 });
+
+test("sold-out sizes: order refuses the size, other sizes work, all sizes out means product out, POS socket toggles a size", async () => {
+  const { normalizeSoldOutSizes } = require("../live-orders");
+  assert.deepStrictEqual(normalizeSoldOutSizes(["prod-2::وسط", "prod-2::وسط", "bad", "::x", "p::"]), ["prod-2::وسط"]);
+  const prods = [{ _id: "prod-2", name: { ar: "بيتزا" }, price: 0, sizes: [{ name: "وسط", price: 80 }, { name: "كبير", price: 120 }], category: "بيتزا", isAvailable: true }];
+  const mk = (list) => ({ ...baseRestaurant, customUI: { soldOutSizes: list } });
+  const body = (sz) => ({ items: [{ productId: "prod-2", sizeName: sz, qty: 1 }], tableNumber: "1" });
+  const r1 = buildOrder({ restaurant: mk(["prod-2::وسط"]), products: prods, body: body("وسط") });
+  assert.strictEqual(r1.code, "SOLD_OUT");
+  assert.strictEqual(r1.sizeName, "وسط");
+  assert.ok(!buildOrder({ restaurant: mk(["prod-2::وسط"]), products: prods, body: body("كبير") }).error);
+  assert.strictEqual(buildOrder({ restaurant: mk(["prod-2::وسط", "prod-2::كبير"]), products: prods, body: body("كبير") }).code, "SOLD_OUT");
+
+  const app = express(); app.use(express.json());
+  const srv = require("http").createServer(app); const io = new SIO(srv);
+  const state = { restaurant: { ...baseRestaurant, customUI: { liveOrders: { enabled: true } } } };
+  const fakeDb = { ensure: async () => {}, getKey: async () => ({ key_hash: sha256("imk_test"), key_hint: "test" }), setKey: async () => {}, insertOrder: async () => {}, oldest: async () => null, bumpAttempts: async () => {}, remove: async () => {} };
+  const store = {
+    getRestaurantBySlug: async () => state.restaurant, getRestaurantById: async () => state.restaurant, getRestaurantByOwner: async () => state.restaurant,
+    getProducts: async () => prods,
+    writeCustomUI: async (id, fn) => { state.restaurant = { ...state.restaurant, customUI: fn(state.restaurant.customUI || {}) }; return { ok: true }; },
+  };
+  createLiveOrders({ app, io, db: fakeDb, store, protect: (q, s, n) => n(), restrictTo: () => (a, b, n) => n(), log: { log() {}, error() {} } });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const pos = cli("http://127.0.0.1:" + srv.address().port + "/pos", { auth: { slug: "demo", key: "imk_test" }, reconnection: false, transports: ["websocket"] });
+  const call = (e, m) => new Promise((r) => pos.emit(e, m, r));
+  try {
+    await new Promise((res, rej) => { pos.on("ready", res); pos.on("connect_error", rej); });
+    const on = await call("menu:soldout:set", { productId: "prod-2", size: "وسط", soldOut: true });
+    assert.strictEqual(on.ok, true);
+    assert.deepStrictEqual(state.restaurant.customUI.soldOutSizes, ["prod-2::وسط"]);
+    const l = await call("menu:list", {});
+    assert.strictEqual(l.products[0].sizes[0].soldOut, true);
+    assert.strictEqual(l.products[0].sizes[1].soldOut, false);
+    assert.strictEqual(l.products[0].soldOut, false, "product-level flag untouched");
+    assert.strictEqual((await call("menu:soldout:set", { productId: "prod-2", size: "مش موجود", soldOut: true })).code, "NOT_FOUND");
+    assert.strictEqual((await call("menu:soldout:set", { productId: "prod-2", size: "وسط", soldOut: false })).ok, true);
+    assert.strictEqual(state.restaurant.customUI.soldOutSizes, undefined);
+  } finally { pos.close(); io.close(); srv.close(); }
+});

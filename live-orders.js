@@ -118,6 +118,27 @@ function normalizeSoldOutList(raw) {
   }
   return out;
 }
+// Sold-out sizes: customUI.soldOutSizes holds "productId::sizeName" keys.
+const sizeKey = (id, name) => String(id) + "::" + String(name);
+function normalizeSoldOutSizes(raw) {
+  const out = [];
+  const seen = new Set();
+  for (const v of Array.isArray(raw) ? raw.slice(0, MAX_SOLDOUT) : []) {
+    const k = typeof v === "string" ? v.trim() : "";
+    const i = k.indexOf("::");
+    if (i < 1 || !isProductId(k.slice(0, i)) || k.length - i - 2 < 1 || k.length - i - 2 > 40 || seen.has(k)) continue;
+    seen.add(k);
+    out.push(k);
+  }
+  return out;
+}
+const soldOutSizesOf = (restaurant) => new Set(normalizeSoldOutSizes(restaurant && restaurant.customUI && restaurant.customUI.soldOutSizes));
+// A product with sizes where every size is sold out counts as sold out.
+function productSoldOut(product, soldSet, sizeSet) {
+  if (soldSet.has(String(product._id))) return true;
+  const sz = Array.isArray(product.sizes) ? product.sizes : [];
+  return sz.length > 0 && sz.every((z) => sizeSet.has(sizeKey(product._id, z && z.name)));
+}
 const soldOutOf = (restaurant) => new Set(normalizeSoldOutList(restaurant && restaurant.customUI && restaurant.customUI.soldOut));
 // What the public menu may offer right now. Delivery needs the POS online, the switch on and at least one zone.
 function orderOptions(restaurant, posOnline) {
@@ -132,13 +153,15 @@ function buildOrder({ restaurant, products, body, now = Date.now(), posOnline = 
   if (rawItems.length > MAX_ITEMS) return { error: "عدد الأصناف كبير", code: "TOO_MANY" };
   const byId = new Map(products.map((p) => [String(p._id), p]));
   const soldOut = soldOutOf(restaurant);
+  const soldSizes = soldOutSizesOf(restaurant);
   const items = [];
   let subTotal = 0;
   for (const it of rawItems) {
     const product = byId.get(String(it && it.productId));
     if (!product) return { error: "في صنف مش موجود في المنيو", code: "UNKNOWN_PRODUCT" };
     if (product.isAvailable === false) return { error: "في صنف مش متاح دلوقتي", code: "UNAVAILABLE", productId: product._id };
-    if (soldOut.has(String(product._id))) return { error: "في صنف خلص دلوقتي", code: "SOLD_OUT", productId: product._id };
+    if (productSoldOut(product, soldOut, soldSizes)) return { error: "في صنف خلص دلوقتي", code: "SOLD_OUT", productId: product._id };
+    if (it.sizeName && soldSizes.has(sizeKey(product._id, it.sizeName))) return { error: "في حجم خلص دلوقتي", code: "SOLD_OUT", productId: product._id, sizeName: String(it.sizeName) };
     const qty = Math.floor(Number(it.qty));
     if (!Number.isFinite(qty) || qty < 1 || qty > MAX_QTY) return { error: "الكمية غير صحيحة", code: "BAD_QTY" };
     const unit = unitPriceFor(product, it.sizeName || null, restaurant.offers, now);
@@ -484,12 +507,13 @@ function createLiveOrders({ app, io, pool, db: dbIn, store, protect, restrictTo,
       if (!restaurant) return null;
       const products = await store.getProducts(rid);
       const sold = soldOutOf(restaurant);
+      const soldSz = soldOutSizesOf(restaurant);
       const list = (Array.isArray(products) ? products : []).map((p) => ({
         id: String(p._id),
         name: p.name && typeof p.name === "object" ? { ar: cleanText(p.name.ar, 120), en: cleanText(p.name.en, 120) } : { ar: cleanText(p.name, 120), en: "" },
         category: cleanText(p.category, 120),
         price: Number(p.price) || 0,
-        sizes: Array.isArray(p.sizes) ? p.sizes.slice(0, 20).map((z) => ({ name: cleanText(z && z.name, 40), price: Number(z && z.price) || 0 })) : [],
+        sizes: Array.isArray(p.sizes) ? p.sizes.slice(0, 20).map((z) => ({ name: cleanText(z && z.name, 40), price: Number(z && z.price) || 0, soldOut: soldSz.has(sizeKey(p._id, cleanText(z && z.name, 40))) })) : [],
         image: typeof p.image === "string" && /^https?:\/\//.test(p.image) ? p.image.slice(0, 400) : "",
         isAvailable: p.isAvailable !== false,
         soldOut: sold.has(String(p._id)),
@@ -520,23 +544,31 @@ function createLiveOrders({ app, io, pool, db: dbIn, store, protect, restrictTo,
         if (!store.writeCustomUI) return reply({ ok: false, code: "UNSUPPORTED", message: "غير مدعوم" });
         const productId = msg && typeof msg.productId === "string" ? msg.productId.trim() : "";
         const want = msg && msg.soldOut;
-        if (!isProductId(productId) || typeof want !== "boolean") return reply({ ok: false, code: "BAD_VALUE", message: "قيمة غير صالحة" });
+        const sizeName = msg && typeof msg.size === "string" ? msg.size.trim() : "";
+        if (!isProductId(productId) || typeof want !== "boolean" || sizeName.length > 40) return reply({ ok: false, code: "BAD_VALUE", message: "قيمة غير صالحة" });
         const products = await store.getProducts(rid);
-        if (!(Array.isArray(products) ? products : []).some((p) => String(p._id) === productId)) {
-          return reply({ ok: false, code: "NOT_FOUND", message: "الصنف مش في منيو المكان" });
-        }
+        const prod = (Array.isArray(products) ? products : []).find((p) => String(p._id) === productId);
+        if (!prod) return reply({ ok: false, code: "NOT_FOUND", message: "الصنف مش في منيو المكان" });
+        if (sizeName && !(Array.isArray(prod.sizes) && prod.sizes.some((z) => z && cleanText(z.name, 40) === sizeName))) return reply({ ok: false, code: "NOT_FOUND", message: "الحجم مش موجود" });
         let next = [];
         const r = await store.writeCustomUI(rid, (ui) => {
-          const cur = normalizeSoldOutList(ui.soldOut);
-          next = cur.filter((id) => id !== productId);
-          if (want) next.push(productId);
           const n = { ...ui };
-          if (next.length) n.soldOut = next; else delete n.soldOut;
+          if (sizeName) {
+            const key = sizeKey(productId, sizeName);
+            next = normalizeSoldOutSizes(ui.soldOutSizes).filter((k) => k !== key);
+            if (want) next.push(key);
+            if (next.length) n.soldOutSizes = next; else delete n.soldOutSizes;
+          } else {
+            const cur = normalizeSoldOutList(ui.soldOut);
+            next = cur.filter((id) => id !== productId);
+            if (want) next.push(productId);
+            if (next.length) n.soldOut = next; else delete n.soldOut;
+          }
           return n;
         });
         if (!r || !r.ok) return reply({ ok: false, code: "CONFLICT", message: "حصل تعديل تاني، حاول تاني" });
-        if (io) io.to(String(rid)).emit("menu_soldout_updated", { productId, soldOut: want });
-        reply({ ok: true, productId, soldOut: want, count: next.length });
+        if (io) io.to(String(rid)).emit("menu_soldout_updated", { productId, size: sizeName || undefined, soldOut: want });
+        reply({ ok: true, productId, size: sizeName || undefined, soldOut: want, count: next.length });
       } catch (e) { reply({ ok: false, code: "ERROR", message: "حصلت مشكلة" }); }
     });
     // The POS reports what happened to an online order (accepted / rejected / done); the customer's "My orders" reads it.
@@ -760,4 +792,4 @@ function createLiveOrders({ app, io, pool, db: dbIn, store, protect, restrictTo,
   return { ensureSchema, deliver, connections, buildOrder };
 }
 
-module.exports = { createLiveOrders, normalizePlayUrl, normalizeAppTheme, buildOrder, normalizeDeliveryConfig, orderOptions, normalizeSoldOutList, soldOutOf, generateKey, sha256 };
+module.exports = { createLiveOrders, normalizePlayUrl, normalizeAppTheme, buildOrder, normalizeDeliveryConfig, orderOptions, normalizeSoldOutList, soldOutOf, normalizeSoldOutSizes, soldOutSizesOf, generateKey, sha256 };
