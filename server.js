@@ -179,11 +179,6 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(cookieParser());
 app.use(cors({ origin: (origin, cb) => cb(null, corsOriginAllowed(origin)) }));
-// Retired website simulator, including the former direct static-file URLs.
-app.use(/^\/simulator(?:\.html|\.js)?\/?$/i, (req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.status(410).type("text/plain").send("This demo is no longer available.");
-});
 // Admin-only pages: never served by the static handler; only with a valid admin cookie, else a plain 404.
 const adminCookieOk = (req) => {
   try {
@@ -197,6 +192,11 @@ app.use(/^\/(super|app-upload)(?:\.html)?\/?$/i, (req, res) => {
   const page = /app-upload/i.test(req.path) ? "app-upload.html" : "super.html";
   if (adminCookieOk(req)) return res.sendFile(path.join(__dirname, "public", page));
   adminPageNotFound(res);
+});
+// Retired website simulator, including the former direct static-file URLs.
+app.use(/^\/simulator(?:\.html|\.js)?\/?$/i, (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.status(410).type("text/plain").send("This demo is no longer available.");
 });
 app.use(express.static("public"));
 app.use('/uploads', express.static('public/uploads'));
