@@ -186,7 +186,7 @@ const adminCookieOk = (req) => {
     return !!(d && d.id === "000000000000000000000000" && d.adm);
   } catch (e) { return false; }
 };
-const adminPageNotFound = (res) => res.status(404).type("html").send("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Error</title></head><body><pre>Cannot GET</pre></body></html>");
+const adminPageNotFound = (res) => res.redirect(302, "/");
 app.use(/^\/(super|app-upload)(?:\.html)?\/?$/i, (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") return adminPageNotFound(res);
   const page = /app-upload/i.test(req.path) ? "app-upload.html" : "super.html";
@@ -3368,7 +3368,7 @@ app.get("/super-admin", (req, res) => {
     const d = jwt.verify((req.cookies && req.cookies.jwt) || "", process.env.JWT_SECRET);
     if (d && d.id === SUPER_ADMIN_ID && d.adm) return res.sendFile(path.join(__dirname, "public", "super.html"));
   } catch (e) {}
-  res.status(404).type("html").send("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Error</title></head><body><pre>Cannot GET /super-admin</pre></body></html>");
+  res.redirect(302, "/");
 });
 app.get("/sales-dashboard", (req, res) => res.sendFile(path.join(__dirname, "public", "sales.html")));
 app.get("/login", (req, res) => res.sendFile(path.join(__dirname, "public", "login.html")));
@@ -4428,9 +4428,8 @@ app.get(/.*/, (req, res) => {
       return res.status(404).json({ status: "fail", message: "API Route Not Found - تأكد من تحديث السيرفر" });
   }
 
-  const backUrl = req.header("Referer") || "/";
-  if (backUrl.includes(req.originalUrl)) return res.redirect("/");
-  res.redirect(backUrl);
+  // Unknown page: send visitors to the homepage (no framework 404 text).
+  res.redirect(302, "/");
 });
 
 app.use((err, req, res, next) => {
