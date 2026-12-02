@@ -184,6 +184,20 @@ app.use(/^\/simulator(?:\.html|\.js)?\/?$/i, (req, res) => {
   res.set("Cache-Control", "no-store");
   res.status(410).type("text/plain").send("This demo is no longer available.");
 });
+// Admin-only pages: never served by the static handler; only with a valid admin cookie, else a plain 404.
+const adminCookieOk = (req) => {
+  try {
+    const d = jwt.verify((req.cookies && req.cookies.jwt) || "", process.env.JWT_SECRET);
+    return !!(d && d.id === "000000000000000000000000" && d.adm);
+  } catch (e) { return false; }
+};
+const adminPageNotFound = (res) => res.status(404).type("html").send("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Error</title></head><body><pre>Cannot GET</pre></body></html>");
+app.use(/^\/(super|app-upload)(?:\.html)?\/?$/i, (req, res) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return adminPageNotFound(res);
+  const page = /app-upload/i.test(req.path) ? "app-upload.html" : "super.html";
+  if (adminCookieOk(req)) return res.sendFile(path.join(__dirname, "public", page));
+  adminPageNotFound(res);
+});
 app.use(express.static("public"));
 app.use('/uploads', express.static('public/uploads'));
 
