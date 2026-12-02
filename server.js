@@ -68,9 +68,22 @@ cron.schedule("0 * * * *", async () => {
 });
 
 const app = express();
+app.disable("x-powered-by");
+app.set("trust proxy", 1); // Render sits behind a proxy; needed for real client IPs in rate limits and the audit log.
 const server = http.createServer(app);
 // Short ping so a silently dropped POS (internet cut, no FIN) is noticed in ~10s instead of ~45s.
-const io = new Server(server, { cors: { origin: "*" }, pingInterval: 5000, pingTimeout: 5000 });
+const ALLOWED_ORIGINS = new Set([
+  "https://www.imenueg.com",
+  "https://imenueg.com",
+]);
+// Same-site pages, native apps and the offline POS send no Origin (or a null one from WebViews);
+// foreign websites get no CORS grant, so their JS cannot read API responses.
+const corsOriginAllowed = (origin) => !origin || origin === "null" || ALLOWED_ORIGINS.has(origin);
+const io = new Server(server, {
+  cors: { origin: (origin, cb) => cb(null, corsOriginAllowed(origin)) },
+  pingInterval: 5000,
+  pingTimeout: 5000,
+});
 
 const publicVapidKey = process.env.WEB_PUSH_PUBLIC;
 const privateVapidKey = process.env.WEB_PUSH_PRIVATE;
@@ -107,10 +120,65 @@ app.use((req, res, next) => {
   req.io = io;
   next();
 });
+// Baseline security headers on every response.
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Strict-Transport-Security": "max-age=15552000",
+  });
+  next();
+});
+
+// Small in-memory rate limiter (single Render instance). keyFn defaults to client IP.
+function makeRateLimiter({ windowMs, max, message, keyFn }) {
+  const hits = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [k, arr] of hits) {
+      const kept = arr.filter((t) => now - t < windowMs);
+      if (kept.length) hits.set(k, kept); else hits.delete(k);
+    }
+  }, Math.min(windowMs, 60000)).unref();
+  return (req, res, next) => {
+    const key = keyFn ? keyFn(req) : req.ip;
+    const now = Date.now();
+    const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (arr.length >= max) {
+      return res.status(429).json({ status: "fail", message: message || "محاولات كثيرة، جرّب بعد شوية" });
+    }
+    arr.push(now);
+    hits.set(key, arr);
+    next();
+  };
+}
+
+// Super-admin failed-attempt lockout: strict per-IP and a wider account-level guard.
+const adminFails = { byIp: new Map(), global: [] };
+const ADMIN_IP_WINDOW = 15 * 60 * 1000, ADMIN_IP_MAX = 5;
+const ADMIN_GLOBAL_WINDOW = 60 * 60 * 1000, ADMIN_GLOBAL_MAX = 25;
+function adminLocked(ip) {
+  const now = Date.now();
+  const ipArr = (adminFails.byIp.get(ip) || []).filter((t) => now - t < ADMIN_IP_WINDOW);
+  adminFails.global = adminFails.global.filter((t) => now - t < ADMIN_GLOBAL_WINDOW);
+  return ipArr.length >= ADMIN_IP_MAX || adminFails.global.length >= ADMIN_GLOBAL_MAX;
+}
+function adminFail(ip) {
+  const now = Date.now();
+  const arr = (adminFails.byIp.get(ip) || []).filter((t) => now - t < ADMIN_IP_WINDOW);
+  arr.push(now);
+  adminFails.byIp.set(ip, arr);
+  adminFails.global.push(now);
+}
+function adminFailReset(ip) {
+  adminFails.byIp.delete(ip);
+}
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(cookieParser());
-app.use(cors());
+app.use(cors({ origin: (origin, cb) => cb(null, corsOriginAllowed(origin)) }));
 // Retired website simulator, including the former direct static-file URLs.
 app.use(/^\/simulator(?:\.html|\.js)?\/?$/i, (req, res) => {
   res.set("Cache-Control", "no-store");
@@ -130,17 +198,31 @@ io.on("connection", (socket) => {
 
 const SUPER_ADMIN_ID = "000000000000000000000000";
 
-const signToken = (id) => {
+const signToken = (id, short) => {
+  if (short) return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "12h" });
+  if (id === SUPER_ADMIN_ID) return jwt.sign({ id, adm: 1 }, process.env.JWT_SECRET, { expiresIn: "12h" });
   return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "90d" });
 };
+const crypto_ = require("crypto");
+const safeEq = (a, b) => {
+  const ha = crypto_.createHash("sha256").update(String(a == null ? "" : a)).digest();
+  const hb = crypto_.createHash("sha256").update(String(b == null ? "" : b)).digest();
+  return crypto_.timingSafeEqual(ha, hb);
+};
+const { createAdminSecurity } = require("./admin-security");
+let adminSec = null;
+const getAdminSec = () => (adminSec = adminSec || createAdminSecurity({ pool: sharedPgPool, supabase }));
 
-const createSendToken = (user, statusCode, res) => {
-  const token = signToken(user._id);
+const createSendToken = (user, statusCode, res, opts = {}) => {
+  const token = signToken(user._id, !!opts.noCookie);
+  const isAdminTok = user._id === SUPER_ADMIN_ID;
   const cookieOptions = {
-    expires: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+    expires: new Date(Date.now() + (isAdminTok ? 12 * 60 * 60 * 1000 : 90 * 24 * 60 * 60 * 1000)),
     httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production" || !!process.env.RENDER,
   };
-  res.cookie("jwt", token, cookieOptions);
+  if (!opts.noCookie) res.cookie("jwt", token, cookieOptions);
   if (user.password) user.password = undefined;
   res.status(statusCode).json({ status: "success", token, data: { user } });
 };
@@ -155,6 +237,7 @@ const protect = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     if (decoded.id === SUPER_ADMIN_ID) {
+      if (!decoded.adm) return res.status(401).json({ message: "أنت غير مسجل دخول!" });
       req.user = { _id: SUPER_ADMIN_ID, name: "Super Admin", role: "admin" };
       return next();
     }
@@ -241,6 +324,7 @@ const restrictTo = (...roles) => {
 
 
 // ======================= Live orders (online QR menu -> offline POS) =======================
+let sharedPgPool = null;
 (() => {
   const dbUrl = process.env.SUPABASE_DB_URL ||
     (/^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "") ? process.env.DATABASE_URL : "");
@@ -250,6 +334,7 @@ const restrictTo = (...roles) => {
     const { Pool } = require("pg");
     pool = new Pool({ connectionString: dbUrl, ssl: { rejectUnauthorized: false }, max: 4, idleTimeoutMillis: 30000 });
     pool.on("error", (e) => console.error("⚠️ pg pool error (live orders):", e.message));
+    sharedPgPool = pool;
     db = require("./live-orders-db").pgBackend(pool);
     require("./schema-migrations").runMigrations(pool).catch(() => {});
   } else if (supabaseUrl && supabaseKey) {
@@ -308,7 +393,34 @@ const restrictTo = (...roles) => {
   }
 })();
 
-app.post("/api/v1/users/signup", async (req, res) => {
+app.post("/api/v1/users/logout", (req, res) => { res.clearCookie("jwt"); res.json({ status: "success" }); });
+const adminOnly = [protect, restrictTo("admin")];
+app.get("/api/v1/admin-security/status", ...adminOnly, async (req, res) => {
+  try {
+    const sec = getAdminSec();
+    res.json({ status: "success", data: { enabled: await sec.isEnabled(), logins: await sec.listLogins() } });
+  } catch (e) { res.status(500).json({ message: "حدث خطأ" }); }
+});
+app.post("/api/v1/admin-security/setup-start", ...adminOnly, async (req, res) => {
+  try { res.json({ status: "success", data: await getAdminSec().setupStart(process.env.ADMIN_EMAIL || "admin") }); }
+  catch (e) { res.status(400).json({ message: "تعذر البدء" }); }
+});
+app.post("/api/v1/admin-security/setup-confirm", ...adminOnly, async (req, res) => {
+  try {
+    const r = await getAdminSec().setupConfirm(req.body && req.body.code);
+    if (r.error) return res.status(400).json({ message: "الكود غير صحيح" });
+    res.json({ status: "success", data: { recoveryCodes: r.recoveryCodes } });
+  } catch (e) { res.status(400).json({ message: "تعذر التفعيل" }); }
+});
+app.post("/api/v1/admin-security/disable", ...adminOnly, async (req, res) => {
+  try {
+    const r = await getAdminSec().disable(req.body && req.body.code);
+    if (r.error) return res.status(400).json({ message: "الكود غير صحيح" });
+    res.json({ status: "success" });
+  } catch (e) { res.status(400).json({ message: "تعذر الإلغاء" }); }
+});
+
+app.post("/api/v1/users/signup", protect, restrictTo("admin"), async (req, res) => {
   try {
     const {
       name, email, password, passwordConfirm, phone, role, subscriptionExpires, hasStock, hasAccounting, productLimit, allowedSections
@@ -354,18 +466,45 @@ app.post("/api/v1/users/signup", async (req, res) => {
        throw error;
     }
 
-    createSendToken(newUser, 201, res);
+    createSendToken(newUser, 201, res, { noCookie: true });
   } catch (err) {
     res.status(400).json({ status: "fail", message: err.message });
   }
 });
 
-app.post("/api/v1/users/login", async (req, res) => {
+app.post("/api/v1/users/login", makeRateLimiter({ windowMs: 60 * 1000, max: 20 }), async (req, res) => {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) return res.status(400).json({ message: "أدخل البريد وكلمة المرور" });
+    const { email, password, totp } = req.body;
+    if (!email || !password || typeof email !== "string" || typeof password !== "string") return res.status(400).json({ message: "أدخل البريد وكلمة المرور" });
+    const ip = req.ip || "unknown";
 
-    if (email === process.env.ADMIN_EMAIL && password === process.env.ADMIN_PASSWORD) {
+    const isAdminEmail = !!process.env.ADMIN_EMAIL && safeEq(email, process.env.ADMIN_EMAIL);
+    if (isAdminEmail) {
+      if (adminLocked(ip)) {
+        return res.status(429).json({ status: "fail", message: "محاولات كثيرة. حاول لاحقاً." });
+      }
+      const sec = getAdminSec();
+      const passOk = !!process.env.ADMIN_PASSWORD && safeEq(password, process.env.ADMIN_PASSWORD);
+      if (!passOk) {
+        adminFail(ip);
+        sec.recordLogin({ ip, userAgent: req.headers["user-agent"], ok: false, reason: "bad_password" }).catch(() => {});
+        return res.status(401).json({ status: "fail", message: "بيانات الدخول خاطئة" });
+      }
+      let enabled = false;
+      try { enabled = await sec.isEnabled(); } catch (e) { enabled = false; }
+      let method = "password";
+      if (enabled) {
+        const v = await sec.verify(totp);
+        if (!v.ok) {
+          if (v.required) return res.status(200).json({ status: "totp_required", requireTotp: true });
+          adminFail(ip);
+          sec.recordLogin({ ip, userAgent: req.headers["user-agent"], ok: false, reason: "bad_totp" }).catch(() => {});
+          return res.status(401).json({ status: "fail", message: "بيانات الدخول خاطئة" });
+        }
+        method = v.method;
+      }
+      adminFailReset(ip);
+      sec.recordLogin({ ip, userAgent: req.headers["user-agent"], ok: true, reason: method }).catch(() => {});
       const superAdminUser = {
         _id: "000000000000000000000000",
         name: "Super Admin",
@@ -423,7 +562,8 @@ app.post("/api/v1/users/login", async (req, res) => {
     }
     createSendToken(user, 200, res);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("login error:", err.message);
+    res.status(500).json({ message: "حدث خطأ" });
   }
 });
 
@@ -879,6 +1019,7 @@ app.get("/api/v1/users", protect, restrictTo("admin"), async (req, res) => {
       })
     );
 
+    updatedUsers.forEach((u) => { if (u) delete u.password; });
     res.status(200).json({ status: "success", data: { users: updatedUsers } });
   } catch (err) {
     res.status(400).json({ status: "fail", message: err.message });
@@ -932,7 +1073,7 @@ app.post("/api/v1/users/impersonate/:userId", protect, restrictTo("admin"), asyn
   try {
      const { data: userToImpersonate, error } = await supabase.from('users').select('*').eq('_id', req.params.userId).single();
      if (error || !userToImpersonate) return res.status(404).json({ message: "المستخدم غير موجود" });
-     createSendToken(userToImpersonate, 200, res);
+     createSendToken(userToImpersonate, 200, res, { noCookie: true });
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
@@ -1108,8 +1249,7 @@ app.get("/api/v1/restaurants/:slug", async (req, res) => {
       }
       if (ownerData.isTrial) {
          warning = {
-            message: "⚠️ تنبيه: هذا المطعم يستخدم النسخة التجريبية من نظام iMenu - سيتم حذف البيانات خلال 24 ساعة.",
-            contact: "01145435095"
+            message: "⚠️ تنبيه: هذا المطعم يستخدم النسخة التجريبية من نظام iMenu - سيتم حذف البيانات خلال 24 ساعة."
          };
       }
     }
@@ -1128,6 +1268,7 @@ app.get("/api/v1/restaurants/:slug", async (req, res) => {
       return Object.assign({}, p, { sizes: Array.isArray(sizes) ? sizes : p.sizes, soldOut: soldOutSet.has(String(p._id)) || allSold });
     });
 
+    ["accountingSettings","qrImage","qrName","printOrderNumber","hasStock","createdAt","businessType","isActive","reservationSettings"].forEach((k) => { delete restaurant[k]; });
     res.status(200).json({ status: "success", data: { restaurant, menu, categories: categories || [], warning } });
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -2954,7 +3095,7 @@ app.post("/api/v1/ai/process-menu", protect, restrictTo("admin"), memoryUpload.a
 
 
 // ======================= SEO / Brand helpers =======================
-const SITE_URL = (process.env.SITE_URL || "https://imenueg.com").replace(/\/+$/, "");
+const SITE_URL = (process.env.SITE_URL || "https://www.imenueg.com").replace(/\/+$/, "");
 
 const escHtml = (str) =>
   String(str == null ? "" : str)
@@ -3110,7 +3251,7 @@ const listPublicBrands = async () => {
   const now = new Date();
   return (data || [])
     .filter((r) => {
-      if (!r.slug || r.isActive === false) return false;
+      if (!r.slug || r.isActive === false || String(r.slug).toLowerCase() === "test") return false;
       const o = Array.isArray(r.owner) ? r.owner[0] : r.owner;
       if (o && (o.active === false || o.isTrial)) return false;
       if (o && o.subscriptionExpires && now > new Date(o.subscriptionExpires)) return false;
@@ -3198,55 +3339,26 @@ app.get("/robots.txt", (req, res) => {
 `User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /owner
-Disallow: /super-admin
-Disallow: /sales-dashboard
-Disallow: /login
-Disallow: /simulator
 
 Sitemap: ${SITE_URL}/sitemap.xml
 `);
 });
 
 app.get("/owner", (req, res) => res.sendFile(path.join(__dirname, "public", "admin.html")));
-app.get("/super-admin", (req, res) => res.sendFile(path.join(__dirname, "public", "super.html")));
+app.get("/super-admin", (req, res) => {
+  try {
+    const d = jwt.verify((req.cookies && req.cookies.jwt) || "", process.env.JWT_SECRET);
+    if (d && d.id === SUPER_ADMIN_ID && d.adm) return res.sendFile(path.join(__dirname, "public", "super.html"));
+  } catch (e) {}
+  res.status(404).type("html").send("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Error</title></head><body><pre>Cannot GET /super-admin</pre></body></html>");
+});
 app.get("/sales-dashboard", (req, res) => res.sendFile(path.join(__dirname, "public", "sales.html")));
 app.get("/login", (req, res) => res.sendFile(path.join(__dirname, "public", "login.html")));
 app.get("/join-sales", (req, res) => res.sendFile(path.join(__dirname, "public", "sales-register.html")));
 app.get("/promo", (req, res) => res.sendFile(path.join(__dirname, "public", "promo.html")));
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
-app.post("/api/v1/requests", async (req, res) => {
-  try {
-    const newRequest = await MenuRequest.create(req.body);
-    req.io.emit("new-menu-request", newRequest);
-    
-    const payload = JSON.stringify({
-      title: "طلب انضمام جديد! 🚀",
-      body: `العميل: ${newRequest.name} - المطعم: ${newRequest.storeName}`,
-      url: "/super-admin",
-    });
-    const subscriptions = await PushSubscription.find();
-    subscriptions.forEach((sub) => webPush.sendNotification(sub, payload).catch(e => console.error(e)));
-
-    res.status(201).json({ status: "success", data: newRequest });
-  } catch (err) { res.status(400).json({ status: "error", message: err.message }); }
-});
-
-app.get("/api/v1/requests", async (req, res) => {
-    try { const requests = await MenuRequest.find().sort({ createdAt: -1 }); res.json({ status: "success", data: requests }); }
-    catch(err) { res.status(500).json({ status: "error", message: err.message }); }
-});
-
-app.delete("/api/v1/requests", async (req, res) => {
-    try { await MenuRequest.deleteMany({ _id: { $in: req.body.ids } }); res.json({ status: "success", message: "Deleted" }); }
-    catch(err) { res.status(500).json({ status: "error", message: err.message }); }
-});
-
-app.post("/api/v1/subscribe", async (req, res) => {
-  await PushSubscription.findOneAndUpdate({ endpoint: req.body.endpoint }, req.body, { upsert: true });
-  res.status(201).json({ status: "success" });
-});
+// Legacy /requests and /subscribe endpoints removed (unauthenticated and non-functional).
 
 app.get("/api/v1/sales/my-clients", protect, restrictTo("sales"), async (req, res) => {
   try {

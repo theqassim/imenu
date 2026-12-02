@@ -356,7 +356,8 @@
     </div>
 
     <script>
-      async function handleLogin() {
+      async function handleLogin(totpCode) {
+        if (typeof totpCode !== "string") totpCode = undefined;
         const email = document.getElementById("email").value;
         const password = document.getElementById("password").value;
         const btn = document.getElementById("btn-submit");
@@ -373,10 +374,29 @@
           const res = await fetch("/api/v1/users/login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
+            body: JSON.stringify({ email, password, totp: totpCode }),
           });
 
           const data = await res.json();
+
+          if (data.requireTotp) {
+            btn.innerHTML = originalHTML;
+            btn.style.opacity = "1";
+            btn.disabled = false;
+            const r = await Swal.fire({
+              title: "كود المصادقة",
+              text: "أدخل الكود من تطبيق المصادقة أو كود الاسترجاع",
+              input: "text",
+              inputAttributes: { autocomplete: "one-time-code", dir: "ltr" },
+              showCancelButton: true,
+              confirmButtonText: "دخول",
+              cancelButtonText: "إلغاء",
+              background: "#1e293b",
+              color: "#fff",
+            });
+            if (r.isConfirmed && r.value) return handleLogin(String(r.value));
+            return;
+          }
 
           if (data.status === "success") {
             const user = data.data.user;

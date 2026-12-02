@@ -364,6 +364,7 @@
         </button>
         
         <div style="margin-top:auto">
+            <button class="nav-btn" onclick="openAdminSecurity()"><i class="fas fa-shield-alt"></i> <span>الأمان</span></button>
             <button class="nav-btn logout-btn" onclick="logoutSuperAdmin()" style="color:var(--danger)"><i class="fas fa-sign-out-alt"></i> <span>خروج</span></button>
         </div>
     </div>
@@ -1592,9 +1593,34 @@
             document.getElementById('r-slug').value = slug;
         }
 
+        async function openAdminSecurity() {
+            const H = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
+            const st = await (await fetch('/api/v1/admin-security/status', { headers: H })).json();
+            if (!st.data) return Swal.fire('خطأ', 'تعذر تحميل الإعدادات', 'error');
+            const logins = (st.data.logins || []).slice(0, 10).map(l => `<div style="font-size:12px;direction:ltr;text-align:left">${l.ok ? '✅' : '❌'} ${new Date(l.at).toLocaleString()} - ${String(l.ip || '').replace(/[<>&]/g, '')}</div>`).join('') || '<div style="font-size:12px">لا يوجد سجل</div>';
+            if (st.data.enabled) {
+                return Swal.fire({ title: 'المصادقة الثنائية مفعلة ✅', html: '<b>آخر عمليات الدخول</b>' + logins, confirmButtonText: 'إغلاق' });
+            }
+            const start = await (await fetch('/api/v1/admin-security/setup-start', { method: 'POST', headers: H })).json();
+            if (!start.data) return Swal.fire('خطأ', 'تعذر بدء التفعيل', 'error');
+            const { secret, otpauthUrl } = start.data;
+            if (!window.QRCode) await new Promise((ok) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });
+            const r = await Swal.fire({
+                title: 'تفعيل المصادقة الثنائية',
+                html: '<div id="totp-qr" style="display:flex;justify-content:center;background:#fff;padding:8px;border-radius:8px;width:fit-content;margin:0 auto 8px"></div><div style="font-size:12px">أو أدخل المفتاح يدوياً:</div><code style="direction:ltr;display:block;word-break:break-all">' + secret + '</code><div style="font-size:12px;margin-top:8px">امسح الكود بتطبيق المصادقة ثم اكتب الكود المكوّن من 6 أرقام</div>',
+                input: 'text', inputAttributes: { inputmode: 'numeric', autocomplete: 'off', dir: 'ltr' },
+                showCancelButton: true, confirmButtonText: 'تفعيل', cancelButtonText: 'إلغاء',
+                didOpen: () => { try { if (window.QRCode) new QRCode(document.getElementById('totp-qr'), { text: otpauthUrl, width: 180, height: 180 }); } catch (e) {} }
+            });
+            if (!r.isConfirmed || !r.value) return;
+            const c = await (await fetch('/api/v1/admin-security/setup-confirm', { method: 'POST', headers: H, body: JSON.stringify({ code: r.value }) })).json();
+            if (!c.data) return Swal.fire('خطأ', c.message || 'الكود غير صحيح', 'error');
+            Swal.fire({ title: 'احفظ أكواد الاسترجاع', html: '<div style="direction:ltr;font-family:monospace;line-height:1.9">' + c.data.recoveryCodes.join('<br>') + '</div><div style="font-size:12px;margin-top:8px">كل كود يعمل مرة واحدة. احفظها في مكان آمن، لن تظهر مرة أخرى.</div>', confirmButtonText: 'حفظتها' });
+        }
+
         function logoutSuperAdmin() {
             localStorage.removeItem('superAdminToken');
-            window.location.href = '/login';
+            fetch('/api/v1/users/logout', { method: 'POST' }).finally(() => { window.location.href = '/login'; });
         }
 
         const style = document.createElement('style');

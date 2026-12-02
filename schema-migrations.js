@@ -6,6 +6,14 @@ const STEPS = [
     name: "imenu_customer_addresses.zone_name",
     sql: "ALTER TABLE public.imenu_customer_addresses ADD COLUMN IF NOT EXISTS zone_name text",
   },
+  {
+    name: "admin_security",
+    sql: "CREATE TABLE IF NOT EXISTS public.admin_security (key text PRIMARY KEY, value jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()); ALTER TABLE public.admin_security ENABLE ROW LEVEL SECURITY",
+  },
+  {
+    name: "admin_login_audit",
+    sql: "CREATE TABLE IF NOT EXISTS public.admin_login_audit (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), ip text, user_agent text, ok boolean NOT NULL, method text NOT NULL DEFAULT 'password'); ALTER TABLE public.admin_login_audit ENABLE ROW LEVEL SECURITY",
+  },
 ];
 
 async function runMigrations(pool, log = console) {

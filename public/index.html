@@ -413,7 +413,7 @@ footer{padding:44px 0 36px;text-align:center}
 <footer>
   <div class="wrap">
     <div class="f-logo"><span class="mark"><i class="fas fa-bolt"></i></span> iMenu</div>
-    <div id="secret-door" onclick="openSecretDoor()" data-i18n="rights">جميع الحقوق محفوظة &copy; 2026</div>
+    <div id="secret-door" data-i18n="rights">جميع الحقوق محفوظة &copy; 2026</div>
     <div class="socials" id="f-socials"></div>
   </div>
 </footer>
@@ -586,12 +586,6 @@ watchAll();
   setTimeout(() => { addItem(); setInterval(addItem, 1500); }, 900);
 })();
 
-let _sd = [];
-function openSecretDoor() {
-  const now = Date.now();
-  _sd = _sd.filter((t) => now - t < 3000); _sd.push(now);
-  if (_sd.length >= 5) location.href = "/super-admin";
-}
 </script>
 <script src="/chefo/chefo.js" defer></script>
 </body>
