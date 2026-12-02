@@ -977,6 +977,8 @@ app.patch("/api/v1/users/staff/:id", protect, restrictTo("owner"), async (req, r
     const updates = { ...req.body };
     delete updates.restaurant; 
     delete updates.owner;
+    ["_id","subscriptionExpires","isTrial","trialExpires","hasStock","hasAccounting","productLimit","active_override","createdBy"].forEach((k) => delete updates[k]);
+    if (updates.role && ["admin", "owner", "sales"].includes(String(updates.role))) delete updates.role;
 
     if (updates.password && updates.password.trim() !== "") {
       updates.password = await bcrypt.hash(updates.password, 12);
@@ -2285,6 +2287,7 @@ app.patch("/api/v1/orders/:id/cancel", protect, async (req, res) => {
   try {
     const { data: order, error: orderError } = await supabase.from('orders').select('*').eq('_id', req.params.id).eq('status', 'pending').single();
     if (orderError || !order) return res.status(400).json({ message: "الطلب غير موجود أو دخل مرحلة التحضير" });
+    if (!(await checkOrderPermission(req.user, order.restaurant))) return res.status(403).json({ message: "ليس لديك صلاحية" });
     
     if (req.user.role === 'waiter' && order.createdBy !== req.user._id) {
         return res.status(403).json({ message: "لا يمكنك إلغاء طلب لم تقم بإنشائه" });
@@ -2310,6 +2313,7 @@ app.put("/api/v1/orders/:id", protect, async (req, res) => {
     
     const { data: order, error: orderError } = await supabase.from('orders').select('*').eq('_id', req.params.id).eq('status', 'pending').single();
     if (orderError || !order) return res.status(400).json({ message: "لا يمكن تعديل الطلب (قد يكون قيد التحضير أو مكتمل)" });
+    if (!(await checkOrderPermission(req.user, order.restaurant))) return res.status(403).json({ message: "ليس لديك صلاحية" });
 
     const updateData = {
       items,
