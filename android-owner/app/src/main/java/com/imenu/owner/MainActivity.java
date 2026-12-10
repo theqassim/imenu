@@ -1344,6 +1344,9 @@ public class MainActivity extends Activity {
                         return;
                     }
                     restaurantId = restaurant.optString("_id", "");
+                    // The push service needs to know which venue this phone is signed
+                    // in to, so it can drop notifications meant for another venue.
+                    preferences.edit().putString("restaurant_id", restaurantId).apply();
                     TextView name = root.findViewWithTag("restaurant_name");
                     if (name != null) name.setText(restaurant.optString("restaurantName", "مطعمي"));
                     after.run();
@@ -1883,7 +1886,7 @@ public class MainActivity extends Activity {
                 Log.e("iMenuOwner", "Could not prepare FCM unregistration request", exception);
             }
         }
-        preferences.edit().remove("token").remove("fcm_token").remove("api_base").apply();
+        preferences.edit().remove("token").remove("fcm_token").remove("restaurant_id").remove("api_base").apply();
         token = "";
         restaurant = null;
         siteContacts = null;

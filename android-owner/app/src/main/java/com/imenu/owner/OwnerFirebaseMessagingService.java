@@ -35,6 +35,29 @@ public class OwnerFirebaseMessagingService extends FirebaseMessagingService {
         }
     }
 
+    /**
+     * A phone is signed in to exactly one venue. The server stamps every message
+     * with the venue it belongs to, and anything that is not the venue on this
+     * phone is dropped before it can be shown. A phone with no venue stored
+     * (signed out) shows nothing.
+     */
+    private boolean belongsToSignedInVenue(RemoteMessage message) {
+        String targetVenue = message.getData().get("restaurantId");
+        if (targetVenue == null) targetVenue = "";
+        targetVenue = targetVenue.trim();
+        String signedInVenue = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString("restaurant_id", "");
+        if (targetVenue.isEmpty()) {
+            Log.w(TAG, "Dropped a push that carries no venue id");
+            return false;
+        }
+        if (signedInVenue == null || signedInVenue.isEmpty() || !signedInVenue.equals(targetVenue)) {
+            Log.w(TAG, "Dropped a push for another venue");
+            return false;
+        }
+        return true;
+    }
+
     @Override
     public void onNewToken(String deviceToken) {
         registerDeviceToken(getApplicationContext(), deviceToken);
@@ -88,6 +111,7 @@ public class OwnerFirebaseMessagingService extends FirebaseMessagingService {
     @Override
     public void onMessageReceived(RemoteMessage message) {
         ensureNotificationChannel(this);
+        if (!belongsToSignedInVenue(message)) return;
         RemoteMessage.Notification remoteNotification = message.getNotification();
         String title = remoteNotification == null ? "" : remoteNotification.getTitle();
         String body = remoteNotification == null ? "" : remoteNotification.getBody();

@@ -13,6 +13,7 @@ const bcrypt = require("bcryptjs");
 const multer = require("multer");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const webPush = require("web-push");
+const { createOwnerPush } = require("./owner-push");
 const { Server } = require("socket.io");
 const http = require("http");
 const cron = require("node-cron");
@@ -30,6 +31,13 @@ if (!firebaseServiceAccount) {
 }
 let firebaseAccessToken = "";
 let firebaseAccessTokenExpiresAt = 0;
+
+// One venue per device, and every payload carries its venue id (see owner-push.js).
+const ownerPush = createOwnerPush({
+  supabase,
+  sendFirebasePush: (deviceToken, payload) => sendFirebasePush(deviceToken, payload),
+  webPush,
+});
 
 
 cron.schedule("0 * * * *", async () => {
@@ -3408,17 +3416,7 @@ app.post("/api/v1/owner/push-subscribe", protect, async (req, res) => {
       return res.status(400).json({ message: "بيانات الاشتراك غير مكتملة" });
     }
 
-    const { error } = await supabase.from("push_subscriptions").upsert(
-      {
-        restaurant_id: restaurantId,
-        endpoint,
-        p256dh: keys.p256dh,
-        auth: keys.auth,
-      },
-      { onConflict: "restaurant_id,endpoint" },
-    );
-
-    if (error) throw error;
+    await ownerPush.bindWebSubscription(restaurantId, endpoint, keys);
     res.status(201).json({ status: "success" });
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -3454,17 +3452,10 @@ app.post("/api/v1/owner/fcm-subscribe", protect, restrictTo("owner"), async (req
       .single();
     if (restaurantError || !restaurant) return res.status(404).json({ message: "لم يتم العثور على مطعم" });
 
-    const { error } = await supabase.from("push_subscriptions").upsert(
-      {
-        restaurant_id: restaurant._id,
-        endpoint: `fcm:${deviceToken}`,
-        p256dh: "fcm",
-        auth: "fcm",
-      },
-      { onConflict: "restaurant_id,endpoint" },
-    );
-    if (error) throw error;
-    res.status(201).json({ status: "success" });
+    // A phone is bound to the venue it is signed in to right now; any binding it
+    // still had to another venue is dropped in the same step.
+    await ownerPush.bindDevice(restaurant._id, deviceToken);
+    res.status(201).json({ status: "success", data: { restaurantId: restaurant._id } });
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
@@ -3475,18 +3466,9 @@ app.post("/api/v1/owner/fcm-unsubscribe", protect, restrictTo("owner"), async (r
     const deviceToken = String(req.body?.token || "").trim();
     if (!deviceToken) return res.status(400).json({ message: "رمز الجهاز مطلوب" });
 
-    const { data: restaurant, error: restaurantError } = await supabase
-      .from("restaurants")
-      .select("_id")
-      .eq("owner", req.user._id)
-      .single();
-    if (restaurantError || !restaurant) return res.status(404).json({ message: "لم يتم العثور على مطعم" });
-
-    const { error } = await supabase.from("push_subscriptions")
-      .delete()
-      .eq("restaurant_id", restaurant._id)
-      .eq("endpoint", `fcm:${deviceToken}`);
-    if (error) throw error;
+    // Removed by device, not by venue: a sign-out must not leave a live row
+    // behind under a venue the phone was signed in to earlier.
+    await ownerPush.unbindDevice(deviceToken);
     res.status(200).json({ status: "success" });
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -3541,22 +3523,22 @@ async function getScopedFirebaseToken(scope, setCache, cached) {
 
 async function sendFirebasePush(deviceToken, payloadObj) {
   const accessToken = await getFirebaseAccessToken();
+  // Data-only on purpose. An FCM `notification` block is displayed by Android
+  // itself when the app is in the background, so the app never gets to check
+  // which venue the message belongs to. Data-only always runs the app's
+  // messaging service, which drops anything not meant for the signed-in venue.
   const message = {
     message: {
       token: deviceToken,
-      notification: {
-        title: String(payloadObj.title || "تقييم جديد"),
-        body: String(payloadObj.body || ""),
-      },
       data: {
         title: String(payloadObj.title || "تقييم جديد"),
         body: String(payloadObj.body || ""),
         url: String(payloadObj.url || "/"),
         ratingId: String(payloadObj.ratingId || ""),
+        restaurantId: String(payloadObj.restaurantId || ""),
       },
       android: {
         priority: "HIGH",
-        notification: { channel_id: "customer_ratings" },
       },
     },
   };
@@ -3583,47 +3565,13 @@ async function sendFirebasePush(deviceToken, payloadObj) {
 
 async function sendPushToRestaurant(restaurantId, payloadObj) {
   try {
-    const { data: subs } = await supabase
-      .from("push_subscriptions")
-      .select("*")
-      .eq("restaurant_id", restaurantId);
-
-    if (!subs || subs.length === 0) return;
-
-    const payload = JSON.stringify(payloadObj);
-    await Promise.all(subs.map(async (sub) => {
-      if (sub.endpoint.startsWith("fcm:")) {
-        try {
-          await sendFirebasePush(sub.endpoint.slice(4), payloadObj);
-        } catch (error) {
-          if (error.code === "UNREGISTERED" || error.statusCode === 404) {
-            const { error: deleteError } = await supabase.from("push_subscriptions").delete().eq("id", sub.id);
-            if (deleteError) console.error("Failed to remove invalid FCM token:", deleteError.message);
-          } else {
-            console.error("Firebase push error:", error.message);
-          }
-        }
-        return;
-      }
-
-      try {
-        await webPush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          payload,
-        );
-      } catch (error) {
-        if (error.statusCode === 410 || error.statusCode === 404) {
-          const { error: deleteError } = await supabase.from("push_subscriptions").delete().eq("id", sub.id);
-          if (deleteError) console.error("Failed to remove expired web push subscription:", deleteError.message);
-        } else {
-          console.error("Push error:", error.message);
-        }
-      }
-    }));
+    return await ownerPush.sendToRestaurant(restaurantId, payloadObj);
   } catch (e) {
     console.error("sendPushToRestaurant error:", e.message);
+    return { recipients: 0, sent: 0 };
   }
 }
+
 
 app.get("/api/v1/ratings/info/:slug", async (req, res) => {
   try {
