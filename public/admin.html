@@ -3418,6 +3418,27 @@
             </div>
             <button class="btn btn-primary" type="button" onclick="ofrOpenEditor()"><i class="fas fa-plus"></i> عرض جديد</button>
           </div>
+          <div class="card" id="pz-offer-card" style="margin-bottom:18px;border:2px solid var(--primary)">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
+              <div style="min-width:0">
+                <h3 style="color:var(--primary);margin:0 0 6px"><i class="fas fa-pizza-slice"></i> عرض البيتزا</h3>
+                <div style="color:var(--secondary);font-size:13px;line-height:1.8">مفتاح واحد: بيشغّل كارت البوب أب وشريط العرض في المنيو الأونلاين مع بعض، وبيخلي التالتة مجاناً فعلاً في طلبات المنيو. قافله = مفيش بوب أب ولا شريط ولا هدية.</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+                <label class="toggle-switch"><input type="checkbox" id="pz-offer-enabled" onchange="pzOfferSave()"><span class="slider"></span></label>
+                <span id="pz-offer-state" style="font-size:13px;font-weight:800;color:var(--secondary)">مقفول</span>
+              </div>
+            </div>
+            <div id="pz-offer-opts" style="margin-top:14px;display:none">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div><label class="ofr-lbl">العميل يشتري كام</label><input type="number" id="pz-buy" min="1" max="20" value="2" onchange="pzOfferSave()" /></div>
+                <div><label class="ofr-lbl">وياخد كام مجاناً</label><input type="number" id="pz-free" min="1" max="20" value="1" onchange="pzOfferSave()" /></div>
+              </div>
+              <label class="ofr-lbl" style="margin-top:12px">العرض على أنهي أقسام (مفيش اختيار = كل المنيو)</label>
+              <div id="pz-cats" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.7">الأرخص هو اللي بيتحسب هدية، والضريبة والخدمة بتتحسب بعد الهدية.</div>
+            </div>
+          </div>
           <div id="ofr-list" class="ofr-list"></div>
           <div class="card" style="margin-top:20px">
             <h3 style="color:var(--primary);margin-top:0"><i class="fas fa-bullhorn"></i> تنبيهات الحد الأدنى للطلب</h3>
@@ -4363,6 +4384,7 @@ function switchView(viewName) {
     if(viewName === 'reservations') setTimeout(loadReservations, 100);
     if(viewName === 'ratings') setTimeout(loadRatings, 100);
     if(viewName === 'offers' && typeof window.ofrRender === 'function') setTimeout(window.ofrRender, 50);
+    if(viewName === 'offers' && typeof window.pzOfferLoad === 'function') setTimeout(window.pzOfferLoad, 80);
     if(viewName === 'store-page') setTimeout(storePageUpdatePreview, 300);
         Swal.close();
         localStorage.setItem("lastActiveView", viewName);
@@ -11147,6 +11169,69 @@ function calculatePreviewTotals() {
           if (await persist(arr, "تم حفظ العرض")) ofrClose();
         };
         window.ofrToggle = function (i) { var arr = list().map(function (x) { return Object.assign({}, x); }); arr[i].enabled = !arr[i].enabled; persist(arr, arr[i].enabled ? "تم تفعيل العرض" : "تم إيقاف العرض"); };
+        // ===== عرض البيتزا: مفتاح واحد (customUI.pizzaOffer) =====
+        var pzUI = null, pzCats = [];
+        function pzEl(id) { return document.getElementById(id); }
+        function pzStateUI() {
+          var on = pzEl("pz-offer-enabled").checked;
+          pzEl("pz-offer-state").textContent = on ? "شغال" : "مقفول";
+          pzEl("pz-offer-state").style.color = on ? "var(--primary)" : "var(--secondary)";
+          pzEl("pz-offer-opts").style.display = on ? "" : "none";
+        }
+        function pzRenderCats(selected) {
+          var cats = (window.categoriesData || categoriesData || []).map(function (c) { return c.name; });
+          pzEl("pz-cats").innerHTML = cats.map(function (n) {
+            return '<div class="ofr-chip ' + (selected.indexOf(n) > -1 ? "on" : "") + '" data-n="' + String(n).replace(/"/g, "&quot;") + '">' + n + '</div>';
+          }).join("") || '<span style="color:#94a3b8;font-size:12px">لسه مفيش أقسام</span>';
+          Array.prototype.forEach.call(pzEl("pz-cats").children, function (chip) {
+            chip.onclick = function () { chip.classList.toggle("on"); pzOfferSave(); };
+          });
+        }
+        window.pzOfferLoad = async function () {
+          var rId = pzEl("restaurant-id") && pzEl("restaurant-id").value;
+          if (!rId) return;
+          try {
+            var res = await fetch("/api/v1/restaurants/" + rId, { headers: { Authorization: "Bearer " + token } });
+            var d = await res.json();
+            var r = (d && d.data && (d.data.restaurant || d.data)) || {};
+            pzUI = r.customUI || {};
+            var p = pzUI.pizzaOffer || {};
+            pzEl("pz-offer-enabled").checked = p.enabled === true;
+            pzEl("pz-buy").value = p.buyQty || 2;
+            pzEl("pz-free").value = p.freeQty || 1;
+            pzCats = (p.scope === "categories" && Array.isArray(p.categories)) ? p.categories.slice() : [];
+            pzRenderCats(pzCats);
+            pzStateUI();
+          } catch (e) {}
+        };
+        window.pzOfferSave = async function () {
+          var rId = pzEl("restaurant-id") && pzEl("restaurant-id").value;
+          if (!rId) return;
+          pzCats = Array.prototype.slice.call(pzEl("pz-cats").querySelectorAll(".ofr-chip.on")).map(function (c) { return c.getAttribute("data-n"); });
+          var ui = Object.assign({}, pzUI || {});
+          ui.pizzaOffer = {
+            enabled: pzEl("pz-offer-enabled").checked,
+            buyQty: Math.max(1, Math.min(20, Math.floor(Number(pzEl("pz-buy").value) || 2))),
+            freeQty: Math.max(1, Math.min(20, Math.floor(Number(pzEl("pz-free").value) || 1))),
+            scope: pzCats.length ? "categories" : "all",
+            categories: pzCats.slice(),
+            title: "التالتة علينا",
+            buttonText: "شوف بيتزا"
+          };
+          pzStateUI();
+          var fd = new FormData();
+          fd.append("customUI", JSON.stringify(ui));
+          try {
+            var res = await fetch("/api/v1/restaurants/" + rId, { method: "PATCH", headers: { Authorization: "Bearer " + token }, body: fd });
+            if (res.ok) {
+              pzUI = ui;
+              Swal.fire({ toast: true, position: "top", icon: "success", title: ui.pizzaOffer.enabled ? "عرض البيتزا اتفعّل" : "عرض البيتزا اتقفل", showConfirmButton: false, timer: 1800 });
+            } else {
+              Swal.fire("خطأ", "مقدرتش أحفظ عرض البيتزا", "error");
+            }
+          } catch (e) { Swal.fire("خطأ", "فشل الاتصال بالسيرفر", "error"); }
+        };
+
         window.ofrDelete = async function (i) {
           var r = await Swal.fire({ title: "حذف العرض؟", text: "مش هتقدر ترجعه تاني", icon: "warning", showCancelButton: true, confirmButtonText: "حذف", cancelButtonText: "إلغاء" });
           if (!r.isConfirmed) return;

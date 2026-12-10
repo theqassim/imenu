@@ -2013,6 +2013,75 @@
       }
       .offer-dots i.on { width: 24px; background: var(--ob, var(--primary)); }
 
+      /* ===== عرض البيتزا (٢+١): الباند + كارت البوب أب اللي اتوافق عليه ===== */
+      .pz-band { margin: 0 0 14px; }
+      .pz-band-in {
+        position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+        background: #fdf6e6; border-radius: 6px; cursor: pointer; overflow: hidden;
+        box-shadow: 0 14px 26px -18px rgba(20, 8, 4, .7);
+      }
+      .pz-band-in::before, .pz-band-in::after {
+        content: ""; position: absolute; left: 0; right: 0; height: 7px; pointer-events: none;
+        background-image: linear-gradient(135deg, rgba(20, 8, 4, .5) 0 5px, transparent 5px 100%), linear-gradient(45deg, rgba(20, 8, 4, .5) 0 5px, transparent 5px 100%);
+        background-size: 10px 10px; background-repeat: repeat-x; opacity: .22;
+      }
+      .pz-band-in::before { top: 0; transform: rotate(180deg); }
+      .pz-band-in::after { bottom: 0; }
+      .pz-band-art { width: 92px; flex: none; transform: rotate(-6deg); filter: drop-shadow(0 8px 10px rgba(20, 8, 4, .3)); }
+      .pz-band-art img { display: block; width: 100%; height: auto; }
+      .pz-band-col { flex: 1; min-width: 0; text-align: right; }
+      .pz-band-stamp { display: inline-block; background: #a5231a; color: #fdf6e6; font-weight: 900; font-size: 15px; line-height: 1; padding: 5px 9px 6px; border-radius: 4px; transform: rotate(-6deg); }
+      .pz-band-stamp span { direction: ltr; unicode-bidi: bidi-override; display: inline-block; }
+      .pz-band-h { font-size: 19px; font-weight: 900; color: #8e1a12; margin-top: 6px; letter-spacing: -.6px; }
+      .pz-band-s { font-size: 11.5px; font-weight: 700; color: #5c4a2c; margin-top: 3px; line-height: 1.5; }
+      .pz-band-stick {
+        position: absolute; left: 8px; top: 8px; width: 42px; height: 42px; border-radius: 50%;
+        background: #e8c06a; border: 2px dashed #8e1a12; display: flex; align-items: center; justify-content: center;
+        transform: rotate(12deg); box-shadow: 0 8px 12px -8px rgba(20, 8, 4, .7);
+      }
+      .pz-band-stick span { font-weight: 900; font-size: 10.5px; color: #8e1a12; }
+
+      .pz-pop { position: fixed; inset: 0; z-index: 1200; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(10, 10, 20, .62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+      .pz-pop.show { display: flex; }
+      .pz-card {
+        position: relative; width: 100%; max-width: 360px; max-height: 92vh; overflow: auto;
+        background: #fdf6e6; color: #8e1a12; border-radius: 6px; padding: 20px 18px 18px; text-align: center;
+        box-shadow: 0 30px 60px -18px rgba(20, 8, 4, .8);
+      }
+      .pz-card::before, .pz-card::after {
+        content: ""; position: absolute; left: 0; right: 0; height: 8px; pointer-events: none;
+        background-image: linear-gradient(135deg, rgba(20, 8, 4, .55) 0 5px, transparent 5px 100%), linear-gradient(45deg, rgba(20, 8, 4, .55) 0 5px, transparent 5px 100%);
+        background-size: 11px 11px; background-repeat: repeat-x; opacity: .22;
+      }
+      .pz-card::before { top: 0; transform: rotate(180deg); }
+      .pz-card::after { bottom: 0; }
+      .pz-x {
+        position: absolute; top: 10px; left: 10px; z-index: 6; width: 34px; height: 34px; border-radius: 50%;
+        border: 1px solid rgba(142, 26, 18, .28); background: rgba(253, 246, 230, .92); color: #8e1a12;
+        font-size: 18px; line-height: 1; font-weight: 700; cursor: pointer;
+      }
+      .pz-art { width: 168px; display: block; margin: 0 auto 8px; position: relative; z-index: 2; transform: rotate(-6deg); filter: drop-shadow(0 14px 16px rgba(20, 8, 4, .35)); }
+      .pz-stick {
+        position: absolute; right: 14px; top: 26px; width: 56px; height: 56px; border-radius: 50%;
+        background: #e8c06a; border: 2.5px dashed #8e1a12; display: flex; align-items: center; justify-content: center;
+        transform: rotate(14deg); box-shadow: 0 10px 16px -8px rgba(20, 8, 4, .7); z-index: 3;
+      }
+      .pz-stick span { font-weight: 900; font-size: 13px; color: #8e1a12; }
+      .pz-stamp {
+        display: inline-block; position: relative; z-index: 4; background: #a5231a; color: #fdf6e6;
+        font-weight: 900; font-size: 30px; line-height: 1; padding: 9px 16px 10px; border-radius: 4px;
+        transform: rotate(-7deg); box-shadow: 0 12px 18px -8px rgba(56, 8, 4, .85);
+      }
+      .pz-stamp span { direction: ltr; unicode-bidi: bidi-override; display: inline-block; }
+      .pz-h { font-size: 26px; font-weight: 900; letter-spacing: -1.2px; margin-top: 14px; }
+      .pz-s { font-size: 12.5px; font-weight: 700; color: #5c4a2c; margin-top: 7px; line-height: 1.55; }
+      .pz-btn {
+        margin-top: 14px; width: 100%; border: 0; border-radius: 4px; padding: 13px;
+        background: #a5231a; color: #fdf6e6; font-family: var(--font); font-size: 15.5px; font-weight: 900;
+        cursor: pointer; box-shadow: 0 16px 24px -12px rgba(56, 8, 4, .9);
+      }
+      .pz-btn:active { transform: scale(.97); }
+
       .offer-fab {
         position: fixed;
         bottom: 100px;
@@ -2941,6 +3010,7 @@
               ? restaurant.customUI.orderAnnouncements
               : (Array.isArray(restaurant.announcements) ? restaurant.announcements : []);
             setTimeout(updateCartUI, 100);
+            if (typeof window.initPizzaOffer === "function") window.initPizzaOffer(restaurant);
 
             if (restaurant.owner && restaurant.owner.isTrial && typeof checkTrialWarning === 'function') {
                  checkTrialWarning({ message: "هذا المنيو يعمل بنسخة تجريبية مؤقتة." });
@@ -4820,6 +4890,96 @@ function trackOrder(orderId) {
           const fresh = list.filter((o) => !wasSeen(o) && (first || known.indexOf(o.id) === -1));
           if (fresh.length) setTimeout(() => openOffers(fresh), first ? 700 : 300);
           scheduleExpiry();
+        };
+      })();
+
+      // ===== عرض البيتزا (٢+١): مفتاح واحد في الداشبورد بيشغّل الباند والبوب أب مع بعض =====
+      (function () {
+        var SEEN_KEY = "pizza_offer_seen_v1";
+        function arNums(n) { return String(n).replace(/[0-9]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩"[Number(d)]; }); }
+        function cfgOf(restaurant) {
+          var p = restaurant && restaurant.customUI && restaurant.customUI.pizzaOffer;
+          if (!p || typeof p !== "object" || p.enabled !== true) return null;
+          var buy = Math.max(1, Math.min(20, Math.floor(Number(p.buyQty) || 2)));
+          var free = Math.max(1, Math.min(20, Math.floor(Number(p.freeQty) || 1)));
+          var cats = (p.scope === "categories" && Array.isArray(p.categories)) ? p.categories.filter(function (c) { return typeof c === "string" && c; }) : [];
+          return {
+            buy: buy, free: free, cats: cats,
+            nums: buy === 2 && free === 1 ? "٢+١" : arNums(buy) + "+" + arNums(free),
+            title: String(p.title || "التالتة علينا").slice(0, 60),
+            message: String(p.message || ("اشتري " + arNums(buy) + " بيتزا وخد التالتة مجاناً")).slice(0, 160),
+            button: String(p.buttonText || "شوف بيتزا").slice(0, 30)
+          };
+        }
+        function esc2(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+        function targetSection(cfg) {
+          var cats = (cfg.cats.length ? cfg.cats : (window.__restaurant && window.__restaurant.customUI && window.__restaurant.customUI.categoryNamesEn ? [] : [])).slice();
+          if (!cats.length) {
+            var menu = Array.isArray(window.__rawMenu) ? window.__rawMenu : [];
+            if (menu.length) cats = [menu[0].category];
+          }
+          return cats.length ? document.getElementById("sec-" + cats[0]) : null;
+        }
+        function renderBand(cfg) {
+          if (document.getElementById("pz-band")) return;
+          var host = document.querySelector("#menu-container") || document.querySelector(".container");
+          if (!host || !host.parentNode) return;
+          var band = document.createElement("div");
+          band.className = "pz-band";
+          band.id = "pz-band";
+          band.innerHTML =
+            '<div class="pz-band-in" role="button" tabindex="0">' +
+              '<div class="pz-band-stick"><span>مجاناً</span></div>' +
+              '<div class="pz-band-art"><img src="/assets/img/offer-pizza-2plus1.png" alt=""></div>' +
+              '<div class="pz-band-col">' +
+                '<span class="pz-band-stamp"><span>' + esc2(cfg.nums) + '</span></span>' +
+                '<div class="pz-band-h">' + esc2(cfg.title) + '</div>' +
+                '<div class="pz-band-s">' + esc2(cfg.message) + '</div>' +
+              '</div>' +
+            '</div>';
+          host.parentNode.insertBefore(band, host);
+          band.addEventListener("click", function () { scrollToOffer(cfg); });
+        }
+        function scrollToOffer(cfg) {
+          var el = targetSection(cfg);
+          if (!el) return;
+          var y = el.getBoundingClientRect().top + window.pageYOffset - 140;
+          window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+        }
+        function openCard(cfg) {
+          if (document.getElementById("pz-pop")) return;
+          var pop = document.createElement("div");
+          pop.className = "pz-pop";
+          pop.id = "pz-pop";
+          pop.innerHTML =
+            '<div class="pz-card" role="dialog" aria-modal="true">' +
+              '<button type="button" class="pz-x" aria-label="إغلاق">×</button>' +
+              '<div class="pz-stick"><span>مجاناً</span></div>' +
+              '<img class="pz-art" src="/assets/img/offer-pizza-2plus1.png" alt="">' +
+              '<span class="pz-stamp"><span>' + esc2(cfg.nums) + '</span></span>' +
+              '<div class="pz-h">' + esc2(cfg.title) + '</div>' +
+              '<div class="pz-s">' + esc2(cfg.message) + '</div>' +
+              '<button type="button" class="pz-btn">' + esc2(cfg.button) + '</button>' +
+            '</div>';
+          document.body.appendChild(pop);
+          requestAnimationFrame(function () { pop.classList.add("show"); });
+          function close() {
+            try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) {}
+            pop.classList.remove("show");
+            setTimeout(function () { if (pop.parentNode) pop.remove(); }, 200);
+          }
+          pop.addEventListener("click", function (e) { if (e.target === pop) close(); });
+          pop.querySelector(".pz-x").addEventListener("click", close);
+          pop.querySelector(".pz-btn").addEventListener("click", function () { close(); scrollToOffer(cfg); });
+          document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+        }
+        window.initPizzaOffer = function (restaurant) {
+          var cfg = cfgOf(restaurant);
+          if (!cfg) return;
+          renderBand(cfg);
+          var seen = false;
+          try { seen = sessionStorage.getItem(SEEN_KEY) === "1"; } catch (e) {}
+          if (!seen) setTimeout(function () { openCard(cfg); }, 700);
         };
       })();
     </script>

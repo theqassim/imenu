@@ -64,6 +64,23 @@ function unitPriceFor(product, sizeName, offers, now) {
   }
   return { price: cut(product.price), label: product.name && product.name.ar };
 }
+// عرض البيتزا: مفتاح واحد في الداشبورد (customUI.pizzaOffer) بيشغّل البوب أب والباند،
+// ونفس الإعداد هو اللي بيحدد الهدية هنا. مقفول = مفيش هدية خالص.
+function pizzaOfferOf(restaurant) {
+  const raw = restaurant && restaurant.customUI && restaurant.customUI.pizzaOffer;
+  if (!raw || typeof raw !== "object" || raw.enabled !== true) return null;
+  const buyQty = Math.min(20, Math.max(1, Math.floor(Number(raw.buyQty) || 2)));
+  const freeQty = Math.min(20, Math.max(1, Math.floor(Number(raw.freeQty) || 1)));
+  const scope = raw.scope === "categories" && Array.isArray(raw.categories) && raw.categories.length ? "categories" : "all";
+  return {
+    buyQty,
+    freeQty,
+    scope,
+    categories: scope === "categories" ? raw.categories.slice(0, 60) : [],
+    label: cleanText(raw.giftLabel, 60) || "هدية عرض البيتزا",
+  };
+}
+
 function orderOfferPercent(announcements, subTotal, now) {
   let best = null;
   (Array.isArray(announcements) ? announcements : []).forEach((a) => {
@@ -155,6 +172,7 @@ function buildOrder({ restaurant, products, body, now = Date.now(), posOnline = 
   const soldOut = soldOutOf(restaurant);
   const soldSizes = soldOutSizesOf(restaurant);
   const items = [];
+  const priced = []; // نفس ترتيب items + المنتج، عشان عرض ٢+١ يعرف يطابق النطاق
   let subTotal = 0;
   for (const it of rawItems) {
     const product = byId.get(String(it && it.productId));
@@ -170,9 +188,33 @@ function buildOrder({ restaurant, products, body, now = Date.now(), posOnline = 
     const note = cleanText(it.note, 150);
     if (note) line.note = note;
     items.push(line);
+    priced.push({ product, unitPrice: unit.price, qty });
     subTotal += unit.price * qty;
   }
   subTotal = round2(subTotal);
+
+  // عرض البيتزا (٢+١): الهدية بتتحسب هنا على السيرفر (مش من العميل)، والأرخص هو اللي بيتحسب هدية.
+  const pizzaOffer = pizzaOfferOf(restaurant);
+  let giftUnits = 0;
+  let giftValue = 0;
+  if (pizzaOffer) {
+    const group = priced.filter((p) => offerApplies(pizzaOffer, p.product));
+    const units = group.reduce((n, p) => n + p.qty, 0);
+    const gifts = Math.floor(units / (pizzaOffer.buyQty + pizzaOffer.freeQty)) * pizzaOffer.freeQty;
+    if (gifts > 0) {
+      const unitPrices = [];
+      group.forEach((p) => { for (let i = 0; i < p.qty; i++) unitPrices.push(p.unitPrice); });
+      unitPrices.sort((a, b) => a - b);
+      const take = Math.min(gifts, unitPrices.length);
+      for (let i = 0; i < take; i++) giftValue += unitPrices[i];
+      giftUnits = take;
+    }
+  }
+  giftValue = round2(giftValue);
+  if (giftUnits > 0) {
+    items.push({ name: pizzaOffer.label, qty: giftUnits, price: 0 });
+    subTotal = round2(Math.max(0, subTotal - giftValue));
+  }
   const opts = orderOptions(restaurant, posOnline);
   const wanted = body.orderType === "takeaway" ? "takeaway" : body.orderType === "delivery" ? "delivery" : "dine_in";
   if (!opts.types[wanted]) {
