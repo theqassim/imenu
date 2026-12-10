@@ -753,6 +753,21 @@ function createLiveOrders({ app, io, pool, db: dbIn, store, protect, restrictTo,
       if (perk.commit) { try { await perk.commit(); } catch (e) { log.error("coupon count error:", e.message); } }
       await db.insertOrder(id, restaurant._id, payload);
       deliver(restaurant._id); // fire and forget; the inbox keeps it until ACK
+      // Tell the owner's phone right away, even when the POS is not connected.
+      if (typeof notifyOwner === "function") {
+        try {
+          const itemCount = Array.isArray(payload.items)
+            ? payload.items.reduce((sum, item) => sum + (item.qty || 1), 0) : 0;
+          await notifyOwner(restaurant._id, {
+            title: "طلب جديد من المنيو",
+            body: `${itemCount} صنف · ${Math.round(Number(payload.totalPrice) || 0)} ج.م`,
+            url: "/owner",
+            type: "order",
+          });
+        } catch (pushError) {
+          log.error("owner order push error:", pushError.message);
+        }
+      }
       if (req.customer && typeof onCustomerOrder === "function") {
         // Keep a record on the customer's account so the app's My Orders shows it. Never fails the order.
         try { await onCustomerOrder({ customer: req.customer, restaurantId: restaurant._id, payload, id }); }
@@ -809,6 +824,25 @@ function createLiveOrders({ app, io, pool, db: dbIn, store, protect, restrictTo,
       await store.updateRestaurantCustomUI(restaurant._id, customUI);
       if (io) io.to(String(restaurant._id)).emit("menu_updated");
       res.json({ status: "success", data: { enabled } });
+    } catch (e) {
+      res.status(500).json({ message: e.message });
+    }
+  });
+
+  // Read-only: online-menu orders still waiting for the POS to accept them. The owner app
+  // shows them as "waiting"; reading never acknowledges or removes a row.
+  app.get("/api/v1/live-orders/inbox", protect, restrictTo("owner", "admin"), async (req, res) => {
+    try {
+      const restaurant = await ownerRestaurant(req);
+      if (!restaurant) return res.status(404).json({ message: "لا يوجد مكان مرتبط بحسابك" });
+      if (!(await ensureSchema())) return res.json({ status: "success", data: { orders: [], available: false } });
+      const rows = await db.list(restaurant._id, req.query.limit);
+      const orders = (rows || []).map((row) => Object.assign({}, row.payload || {}, {
+        inboxId: row.id,
+        createdAt: row.payload && row.payload.createdAt ? row.payload.createdAt : row.created_at,
+        waiting: true,
+      }));
+      res.json({ status: "success", data: { orders, available: true, posOnline: onlineCount(restaurant._id) > 0 } });
     } catch (e) {
       res.status(500).json({ message: e.message });
     }

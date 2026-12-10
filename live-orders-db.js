@@ -4,7 +4,7 @@
 //  - restBackend(supabase): the Supabase REST API with the service-role key the site already uses.
 //    The two tables must exist (see sql/live-orders.sql); this backend never runs DDL.
 // Interface: ensure(), getKey(rid), setKey(rid, hash, hint), insertOrder(id, rid, payload),
-//            oldest(rid), bumpAttempts(row), remove(id).
+//            oldest(rid), bumpAttempts(row), remove(id), list(rid, limit).
 
 const TABLE_KEYS = "live_pos_keys";
 const TABLE_INBOX = "live_orders_inbox";
@@ -66,6 +66,14 @@ function pgBackend(pool) {
     },
     async remove(id) {
       await pool.query("DELETE FROM public.live_orders_inbox WHERE id = $1", [id]);
+    },
+    // Read-only view for the owner app: never ACKs, never deletes.
+    async list(rid, limit) {
+      const { rows } = await pool.query(
+        "SELECT id, payload, created_at FROM public.live_orders_inbox WHERE restaurant_id = $1 ORDER BY created_at ASC, id ASC LIMIT $2",
+        [String(rid), Math.max(1, Math.min(Number(limit) || 30, 100))],
+      );
+      return rows;
     },
   };
 }
@@ -130,6 +138,18 @@ function restBackend(supabase) {
     },
     async remove(id) {
       await run(supabase.from(TABLE_INBOX).delete().eq("id", id));
+    },
+    async list(rid, limit) {
+      const data = await run(
+        supabase
+          .from(TABLE_INBOX)
+          .select("id, payload, created_at")
+          .eq("restaurant_id", String(rid))
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .limit(Math.max(1, Math.min(Number(limit) || 30, 100))),
+      );
+      return data || [];
     },
   };
 }

@@ -387,6 +387,7 @@ let sharedPgPool = null;
     }),
   });
   const liveOrders = require("./live-orders").createLiveOrders({ app, io, db, store, protect, restrictTo, appBuild, protectOptional, perks: require("./perks").createPerks({ supabase }),
+    notifyOwner: (restaurantId, payload) => sendPushToRestaurant(restaurantId, payload),
     onOrderStatus: async ({ restaurantId, id, status }) => {
       const { error } = await supabase.from('orders').update({ status }).eq('_id', id).eq('restaurant', restaurantId).not('customerId', 'is', null);
       if (error) throw error;
@@ -1465,6 +1466,24 @@ app.patch("/api/v1/restaurants/:id", protect, createRestaurantWriteGuard(supabas
       })).filter((a) => a.title || a.message);
       delete updateData.announcements;
       uiMutations.push((ui) => ({ ...ui, orderAnnouncements: announcements }));
+    }
+    if (typeof updateData.notice === "string") {
+      try { updateData.notice = JSON.parse(updateData.notice); } catch (e) { delete updateData.notice; }
+    }
+    if (updateData.notice && typeof updateData.notice === "object") {
+      const noticeText = typeof updateData.notice.text === "string" ? updateData.notice.text.trim().slice(0, 200) : "";
+      const notice = { enabled: updateData.notice.enabled !== false && noticeText.length > 0, text: noticeText };
+      delete updateData.notice;
+      uiMutations.push((ui) => ({ ...ui, notice }));
+    }
+    if (updateData.design && typeof updateData.design === "object" && !Array.isArray(updateData.design)) {
+      const design = updateData.design;
+      const patch = {};
+      if (design.menuTheme === "classic" || design.menuTheme === "booking") patch.menuTheme = design.menuTheme;
+      if (typeof design.primaryColor === "string" && /^#[0-9a-fA-F]{6}$/.test(design.primaryColor)) patch.primaryColor = design.primaryColor;
+      if (typeof design.fontFamily === "string" && design.fontFamily.trim().length <= 40) patch.fontFamily = design.fontFamily.trim();
+      delete updateData.design;
+      if (Object.keys(patch).length) uiMutations.push((ui) => ({ ...ui, ...patch }));
     }
     if (updateData.customUI && typeof updateData.customUI === "string") {
       try { updateData.customUI = JSON.parse(updateData.customUI); } catch (e) { updateData.customUI = {}; }
@@ -3396,6 +3415,22 @@ app.get("/api/v1/sales/my-clients", protect, restrictTo("sales"), async (req, re
 
 app.get("/api/v1/vapid-key", (req, res) => res.json({ publicKey: publicVapidKey }));
 
+// QR image for a venue's public pages, so the owner app can show and share it without a QR library on the phone.
+app.get("/api/v1/qr.png", async (req, res) => {
+  try {
+    const data = String(req.query.data || "");
+    if (!/^https:\/\/(www\.)?imenueg\.com\/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*$/.test(data)) {
+      return res.status(400).json({ message: "رابط غير صالح" });
+    }
+    const png = await require("qrcode").toBuffer(data, { width: 640, margin: 1, errorCorrectionLevel: "M" });
+    res.set("Content-Type", "image/png");
+    res.set("Cache-Control", "public, max-age=86400");
+    res.send(png);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 
 app.post("/api/v1/owner/push-subscribe", protect, async (req, res) => {
   try {
@@ -3535,6 +3570,7 @@ async function sendFirebasePush(deviceToken, payloadObj) {
         body: String(payloadObj.body || ""),
         url: String(payloadObj.url || "/"),
         ratingId: String(payloadObj.ratingId || ""),
+        type: String(payloadObj.type || "rating"),
         restaurantId: String(payloadObj.restaurantId || ""),
       },
       android: {

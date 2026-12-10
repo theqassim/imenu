@@ -118,13 +118,19 @@ public class OwnerFirebaseMessagingService extends FirebaseMessagingService {
         if (title == null || title.isEmpty()) title = message.getData().get("title");
         if (body == null || body.isEmpty()) body = message.getData().get("body");
         if (title == null || title.isEmpty()) title = "تقييم جديد";
+        ensureNotificationChannel(this);
         if (body == null) body = "";
 
         String ratingId = message.getData().get("ratingId");
         int notificationId = ratingId == null || ratingId.isEmpty() ? (int) System.currentTimeMillis()
                 : ratingId.hashCode();
+        // The notification opens the screen it belongs to: a new order opens orders,
+        // anything else opens ratings.
+        String kind = message.getData().get("type");
+        String target = "order".equals(kind) ? "imenu-owner://orders"
+                : "imenu-owner://ratings/" + notificationId;
         Intent intent = new Intent(this, MainActivity.class);
-        intent.setData(Uri.parse("imenu-owner://ratings/" + notificationId));
+        intent.setData(Uri.parse(target));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 this, notificationId, intent,

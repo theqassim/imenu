@@ -65,6 +65,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -77,7 +78,7 @@ import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
     private static final String PREFS = "owner_session";
-    private static final String API_BASE = "https://www.imenueg.com";
+    static final String API_BASE = "https://www.imenueg.com";
     private static final long INTERNET_CHECK_INTERVAL_MS = 10_000L;
     private static final int PICK_IMAGE = 721;
     private static final int PRODUCT_BATCH_SIZE = 30;
@@ -134,6 +135,12 @@ public class MainActivity extends Activity {
     private final Map<String, View[]> navItems = new LinkedHashMap<>();
     private final List<ObjectAnimator> skeletonAnimators = new ArrayList<>();
     private SharedPreferences preferences;
+    private Session session;
+    private Api api;
+    private Ui ui;
+    private final Map<String, Screen> screens = new HashMap<>();
+    private Screen activeScreen;
+    private String menuSection = "products";
     private String apiBase = API_BASE;
     private String token = "";
     private String restaurantId = "";
@@ -155,7 +162,7 @@ public class MainActivity extends Activity {
     private Typeface fontMedium = Typeface.DEFAULT;
     private Typeface fontBold = Typeface.DEFAULT_BOLD;
     private Typeface fontExtra = Typeface.DEFAULT_BOLD;
-    private String activeTab = "ratings";
+    private String activeTab = "orders";
     private String productSearchQuery = "";
     private String selectedProductCategory = "";
     private int visibleProductCount = PRODUCT_BATCH_SIZE;
@@ -185,6 +192,10 @@ public class MainActivity extends Activity {
         window.setNavigationBarColor(Color.TRANSPARENT);
         if (Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
         preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        session = new Session(this);
+        ui = new Ui(this);
+        api = new Api(session, mainHandler);
+        api.attach(this);
         apiBase = API_BASE;
         preferences.edit().putString("api_base", API_BASE).apply();
         token = preferences.getString("token", "");
@@ -223,6 +234,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (activeScreen != null) activeScreen.onHide();
         activityResumed = false;
         mainHandler.removeCallbacks(internetCheckRunnable);
         super.onPause();
@@ -639,14 +651,16 @@ public class MainActivity extends Activity {
         nav.setElevation(dpf(16));
         tintShadow(nav, PRIMARY);
         navItems.clear();
-        addNavItem(nav, "التقييمات", "ratings", R.drawable.ic_notification);
-        addNavItem(nav, "المنتجات", "products", R.drawable.ic_restaurant);
-        addNavItem(nav, "الأقسام", "categories", R.drawable.ic_apps);
-        addNavItem(nav, "التواصل", "contact", R.drawable.ic_headset);
+        addNavItem(nav, "الطلبات", "orders", R.drawable.ic_notification);
+        addNavItem(nav, "المنيو", "menu", R.drawable.ic_restaurant);
+        addNavItem(nav, "التقييمات", "ratings", R.drawable.ic_chat);
+        addNavItem(nav, "المتجر", "store", R.drawable.ic_image);
+        addNavItem(nav, "المزيد", "more", R.drawable.ic_apps);
         shell.addView(nav, matchWrap());
         updateNav();
 
         setContentView(shell);
+        applyIntentTab();
         shell.setOnApplyWindowInsetsListener((view, insets) -> {
             header.setPadding(dp(20), dp(14) + insets.getSystemWindowInsetTop(), dp(20), dp(22));
             nav.setPadding(dp(10), dp(8), dp(10), dp(8) + insets.getSystemWindowInsetBottom());
@@ -718,6 +732,99 @@ public class MainActivity extends Activity {
         pushChipDot.setBackground(circle);
     }
 
+    /** A notification tap carries the section it should open. */
+    private void applyIntentTab() {
+        Uri data = getIntent() == null ? null : getIntent().getData();
+        if (data == null) return;
+        String section = data.getHost();
+        if ("orders".equals(section) || "ratings".equals(section)) {
+            activeTab = section;
+            updateNav();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (root == null) return;
+        Uri data = intent.getData();
+        String section = data == null ? null : data.getHost();
+        if ("orders".equals(section) || "ratings".equals(section)) {
+            openSection(section);
+        }
+    }
+
+    private Screen screenFor(String section) {
+        if ("reservations".equals(section)) return new ReservationsScreen(this);
+        if ("offers".equals(section)) return new OffersScreen(this);
+        if ("coupons".equals(section)) return new CouponsScreen(this);
+        if ("settings".equals(section)) return new MenuSettingsScreen(this);
+        if ("store-page".equals(section) || "qr".equals(section)) return new StorePageScreen(this);
+        if ("design".equals(section)) return new DesignScreen(this);
+        return new PlaceholderScreen(this, section);
+    }
+
+    private void showScreen(Screen screen) {
+        activeScreen = screen;
+        screen.mount(content);
+    }
+
+    private void renderMenu() {
+        LinearLayout switcher = new LinearLayout(this);
+        switcher.setGravity(Gravity.CENTER_VERTICAL);
+        TextView productsTab = chip("المنتجات", "products".equals(menuSection) ? PRIMARY : TINT,
+                "products".equals(menuSection) ? WHITE : PRIMARY);
+        productsTab.setPadding(dp(18), dp(8), dp(18), dp(8));
+        TextView categoriesTab = chip("الأقسام", "categories".equals(menuSection) ? PRIMARY : TINT,
+                "categories".equals(menuSection) ? WHITE : PRIMARY);
+        categoriesTab.setPadding(dp(18), dp(8), dp(18), dp(8));
+        productsTab.setOnClickListener(view -> switchMenuSection("products"));
+        categoriesTab.setOnClickListener(view -> switchMenuSection("categories"));
+        switcher.addView(productsTab, wrapContent());
+        LinearLayout.LayoutParams categoryParams = wrapContent();
+        categoryParams.setMarginStart(dp(8));
+        switcher.addView(categoriesTab, categoryParams);
+        content.addView(switcher, matchWrap());
+        if ("categories".equals(menuSection)) renderCategories();
+        else renderProducts();
+    }
+
+    private void switchMenuSection(String section) {
+        if (section.equals(menuSection)) return;
+        menuSection = section;
+        if (scroll != null) scroll.scrollTo(0, 0);
+        renderTab(true);
+    }
+
+    /** True when the given section is the one on screen, including the two sections inside the menu tab. */
+    private boolean showing(String section) {
+        if ("menu".equals(activeTab)) {
+            return "menu".equals(section) || section.equals(menuSection);
+        }
+        return section.equals(activeTab);
+    }
+
+    Ui ui() {
+        return ui;
+    }
+
+    Api api() {
+        return api;
+    }
+
+    Session session() {
+        return session;
+    }
+
+    /** Opens a section that is not one of the five tabs (contact, reservations, offers, ...). */
+    void openSection(String section) {
+        activeTab = section;
+        updateNav();
+        if (scroll != null) scroll.scrollTo(0, 0);
+        renderTab(true);
+    }
+
     private void renderTab() {
         renderTab(false);
     }
@@ -728,10 +835,17 @@ public class MainActivity extends Activity {
         content.removeAllViews();
         productResults = null;
         productResultsTitle = null;
-        if ("ratings".equals(activeTab)) renderRatings();
-        else if ("products".equals(activeTab)) renderProducts();
-        else if ("categories".equals(activeTab)) renderCategories();
-        else renderContact();
+        if (activeScreen != null) {
+            activeScreen.onHide();
+            activeScreen = null;
+        }
+        if ("orders".equals(activeTab)) showScreen(new OrdersScreen(this));
+        else if ("menu".equals(activeTab)) renderMenu();
+        else if ("ratings".equals(activeTab)) renderRatings();
+        else if ("store".equals(activeTab)) showScreen(new StoreScreen(this));
+        else if ("more".equals(activeTab)) showScreen(new MoreScreen(this));
+        else if ("contact".equals(activeTab)) renderContact();
+        else showScreen(screenFor(activeTab));
         if (animate) animateContent();
     }
 
@@ -877,6 +991,25 @@ public class MainActivity extends Activity {
             }
             content.addView(item, spaced(matchWrap(), 12));
         }
+        Button clearAll = smallButton("مسح كل التقييمات", R.drawable.ic_delete);
+        clearAll.setTextColor(DANGER);
+        clearAll.setOnClickListener(view -> confirmClearRatings());
+        content.addView(clearAll, spaced(matchWrap(), 18));
+    }
+
+    private void confirmClearRatings() {
+        showDialog(dialog()
+                .setTitle("مسح كل التقييمات")
+                .setMessage("هتتشال كل تقييمات العملاء نهائياً. الإجراء ده مش هينفع يتراجع عنه.")
+                .setNegativeButton("رجوع", null)
+                .setPositiveButton("مسح الكل", (dialogInterface, which) -> doAsync(
+                        () -> requestJson(apiBase, "/api/v1/ratings", "DELETE", token, null),
+                        response -> {
+                            toast("تم مسح كل التقييمات");
+                            loadRatings();
+                        },
+                        this::toast))
+                .create());
     }
 
     private View barRow(int star, int count, int total) {
@@ -916,7 +1049,7 @@ public class MainActivity extends Activity {
                                 "DELETE", token, null),
                         response -> {
                             ratings.remove(rating);
-                            if ("ratings".equals(activeTab)) renderTab();
+                            if (showing("ratings")) renderTab();
                             toast(response.optString("message", "تم حذف التقييم"));
                         }, this::toast))
                 .create());
@@ -942,7 +1075,7 @@ public class MainActivity extends Activity {
             } catch (Exception exception) {
                 Log.e("iMenuOwner", "Could not update comment visibility locally", exception);
             }
-            if ("ratings".equals(activeTab)) renderTab();
+            if (showing("ratings")) renderTab();
             toast(isVisible ? "تم إظهار التعليق على الموقع" : "تم إخفاء التعليق من الموقع");
         }, message -> {
             action.setEnabled(true);
@@ -951,7 +1084,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void confirmLogout() {
+    void confirmLogout() {
         showDialog(dialog()
                 .setTitle("تسجيل الخروج")
                 .setMessage("هل تريد تسجيل الخروج من حساب المالك؟")
@@ -1168,7 +1301,7 @@ public class MainActivity extends Activity {
             }
             if (!found) {
                 loadProducts();
-            } else if ("products".equals(activeTab)) {
+            } else if (showing("products")) {
                 renderTab();
             }
             toast(isAvailable ? "تم إظهار المنتج في المنيو" : "تم إخفاء المنتج من المنيو");
@@ -1209,6 +1342,10 @@ public class MainActivity extends Activity {
             infoParams.setMarginStart(dp(14));
             item.addView(info, infoParams);
             item.addView(chip(category.optInt("productCount", 0) + " منتج", TINT, PRIMARY), wrapContent());
+            item.setOnLongClickListener(view -> {
+                showCategoryActions(category);
+                return true;
+            });
             item.setOnClickListener(view -> {
                 if (categoryName.isEmpty()) {
                     toast("اسم القسم غير متوفر");
@@ -1217,13 +1354,84 @@ public class MainActivity extends Activity {
                 selectedProductCategory = categoryName;
                 productSearchQuery = "";
                 visibleProductCount = PRODUCT_BATCH_SIZE;
-                activeTab = "products";
+                activeTab = "menu";
+                menuSection = "products";
                 updateNav();
                 if (scroll != null) scroll.scrollTo(0, 0);
                 renderTab(true);
             });
             content.addView(item, spaced(matchWrap(), 12));
         }
+    }
+
+    private void showCategoryActions(JSONObject category) {
+        String categoryId = category.optString("_id", "");
+        String categoryName = category.optString("name", "");
+        if (categoryId.isEmpty()) {
+            toast("تعذر تحديد القسم");
+            return;
+        }
+        showDialog(dialog()
+                .setTitle(categoryName)
+                .setItems(new String[]{"تعديل اسم القسم", "حذف القسم"}, (dialogInterface, which) -> {
+                    if (which == 0) showRenameCategoryDialog(categoryId, categoryName);
+                    else confirmDeleteCategory(categoryId, categoryName);
+                })
+                .create());
+    }
+
+    private void showRenameCategoryDialog(String categoryId, String currentName) {
+        LinearLayout form = dialogForm();
+        EditText nameField = input("اسم القسم", InputType.TYPE_CLASS_TEXT);
+        nameField.setText(currentName);
+        form.addView(text("اسم القسم", 13, MUTED, true));
+        form.addView(nameField, spaced(matchWrap(), 6));
+        AlertDialog dialog = dialog()
+                .setTitle("تعديل اسم القسم")
+                .setView(form)
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("حفظ", null)
+                .create();
+        dialog.setOnShowListener(shown -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(view -> {
+                    String updated = nameField.getText().toString().trim();
+                    if (updated.isEmpty()) {
+                        toast("اكتب اسم القسم");
+                        return;
+                    }
+                    JSONObject body = new JSONObject();
+                    try {
+                        body.put("name", updated);
+                    } catch (Exception exception) {
+                        return;
+                    }
+                    dialog.dismiss();
+                    doAsync(() -> requestJson(apiBase, "/api/v1/categories/" + categoryId,
+                                    "PATCH", token, body),
+                            response -> {
+                                toast("تم تعديل القسم");
+                                loadCategories(null);
+                            },
+                            this::toast);
+                }));
+        showDialog(dialog);
+    }
+
+    private void confirmDeleteCategory(String categoryId, String categoryName) {
+        showDialog(dialog()
+                .setTitle("حذف القسم")
+                .setMessage("هيتشال قسم " + categoryName + " وكل المنتجات اللي جواه. الإجراء مش هينفع يتراجع عنه.")
+                .setNegativeButton("رجوع", null)
+                .setPositiveButton("حذف", (dialogInterface, which) -> doAsync(
+                        () -> requestJson(apiBase, "/api/v1/categories/" + categoryId,
+                                "DELETE", token, null),
+                        response -> {
+                            toast("تم حذف القسم");
+                            loadCategories(null);
+                            loadProducts();
+                        },
+                        this::toast))
+                .create());
     }
 
     // ---- Contact -------------------------------------------------------------------------
@@ -1377,11 +1585,11 @@ public class MainActivity extends Activity {
                 }
             }
             ratingsLoaded = true;
-            if ("ratings".equals(activeTab)) renderTab(first);
+            if (showing("ratings")) renderTab(first);
         }, message -> {
             toast(message);
             ratingsLoaded = true;
-            if ("ratings".equals(activeTab)) renderTab();
+            if (showing("ratings")) renderTab();
         });
     }
 
@@ -1400,13 +1608,13 @@ public class MainActivity extends Activity {
                         }
                     }
                     categoriesLoaded = true;
-                    if ("categories".equals(activeTab)) renderTab(first);
-                    else if ("products".equals(activeTab)) renderTab();
+                    if (showing("categories")) renderTab(first);
+                    else if (showing("products")) renderTab();
                     if (after != null) after.run();
                 }, message -> {
                     toast(message);
                     categoriesLoaded = true;
-                    if ("categories".equals(activeTab)) renderTab();
+                    if (showing("categories")) renderTab();
                 });
     }
 
@@ -1426,11 +1634,11 @@ public class MainActivity extends Activity {
                 }
             }
             productsLoaded = true;
-            if ("products".equals(activeTab)) renderTab(first);
+            if (showing("products")) renderTab(first);
         }, message -> {
             toast(message);
             productsLoaded = true;
-            if ("products".equals(activeTab)) renderTab();
+            if (showing("products")) renderTab();
         });
     }
 
@@ -1439,10 +1647,10 @@ public class MainActivity extends Activity {
                 response -> {
                     JSONObject data = response.optJSONObject("data");
                     siteContacts = data == null ? null : data.optJSONObject("contacts");
-                    if ("contact".equals(activeTab)) renderTab();
+                    if (showing("contact")) renderTab();
                 }, message -> {
                     siteContacts = null;
-                    if ("contact".equals(activeTab)) renderTab();
+                    if (showing("contact")) renderTab();
                 });
     }
 
@@ -1479,6 +1687,12 @@ public class MainActivity extends Activity {
         form.addView(text("اسم المنتج", 13, MUTED, true));
         form.addView(name, spaced(matchWrap(), 6));
 
+        EditText nameEn = input("English name", InputType.TYPE_CLASS_TEXT);
+        JSONObject currentNameForEnglish = product.optJSONObject("name");
+        nameEn.setText(currentNameForEnglish == null ? "" : currentNameForEnglish.optString("en", ""));
+        form.addView(text("الاسم بالإنجليزية (اختياري)", 13, MUTED, true), spaced(matchWrap(), 12));
+        form.addView(nameEn, spaced(matchWrap(), 6));
+
         EditText basePrice = input("السعر بالجنيه", InputType.TYPE_CLASS_NUMBER
                 | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         basePrice.setText(product.optString("price", ""));
@@ -1491,6 +1705,12 @@ public class MainActivity extends Activity {
         List<SizeEditorRow> sizeRows = new ArrayList<>();
         LinearLayout sizesContainer = new LinearLayout(this);
         sizesContainer.setOrientation(LinearLayout.VERTICAL);
+        EditText oldPriceField = input("قبل الخصم (اختياري)", InputType.TYPE_CLASS_NUMBER
+                | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        oldPriceField.setText(product.optString("oldPrice", ""));
+        form.addView(text("السعر قبل الخصم", 13, MUTED, true), spaced(matchWrap(), 12));
+        form.addView(oldPriceField, spaced(matchWrap(), 6));
+
         form.addView(sectionTitle("أحجام المنتج"), spaced(matchWrap(), 16));
         form.addView(sizesContainer, spaced(matchWrap(), 8));
         Button addSize = smallButton("إضافة حجم", R.drawable.ic_add);
@@ -1527,12 +1747,17 @@ public class MainActivity extends Activity {
                         JSONObject updatedName = currentName == null
                                 ? new JSONObject() : new JSONObject(currentName.toString());
                         updatedName.put("ar", productName);
-                        if (currentName == null
+                        String englishName = nameEn.getText().toString().trim();
+                        if (!englishName.isEmpty()) {
+                            updatedName.put("en", englishName);
+                        } else if (currentName == null
                                 || updatedName.optString("en", "").trim().isEmpty()) {
                             updatedName.put("en", productName);
                         }
                         Map<String, String> fields = new LinkedHashMap<>();
                         fields.put("name", updatedName.toString());
+                        String oldPriceValue = oldPriceField.getText().toString().trim();
+                        if (!oldPriceValue.isEmpty()) fields.put("oldPrice", oldPriceValue);
                         appendProductPriceFields(fields, basePrice, sizeRows, false);
                         activeDialog.dismiss();
                         updateMultipart("/api/v1/products/" + Uri.encode(productId),
@@ -1837,7 +2062,7 @@ public class MainActivity extends Activity {
                 pushRegistrationMessage = "تعذر الحصول على رمز Firebase لهذا الجهاز";
                 Log.e("iMenuOwner", "Could not obtain an FCM registration token", task.getException());
                 updatePushChip();
-                if ("ratings".equals(activeTab)) renderTab();
+                if (showing("ratings")) renderTab();
                 return;
             }
             String deviceToken = task.getResult();
@@ -1859,13 +2084,13 @@ public class MainActivity extends Activity {
                         pushRegistrationComplete = true;
                         pushRegistrationMessage = "";
                         updatePushChip();
-                        if ("ratings".equals(activeTab)) renderTab();
+                        if (showing("ratings")) renderTab();
                     }, message -> {
                         pushRegistrationInProgress = false;
                         pushRegistrationMessage = message;
                         Log.e("iMenuOwner", "Could not register this device for push: " + message);
                         updatePushChip();
-                        if ("ratings".equals(activeTab)) renderTab();
+                        if (showing("ratings")) renderTab();
                     });
         });
     }
@@ -1901,7 +2126,7 @@ public class MainActivity extends Activity {
         productsLoaded = false;
         categoriesLoaded = false;
         pushRegistrationComplete = false;
-        activeTab = "ratings";
+        activeTab = "orders";
         content = null;
         showLogin();
     }
