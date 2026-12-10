@@ -3436,6 +3436,8 @@
               </div>
               <label class="ofr-lbl" style="margin-top:12px">العرض على أنهي أقسام (مفيش اختيار = كل المنيو)</label>
               <div id="pz-cats" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+              <label class="ofr-lbl" style="margin-top:14px">زرار "شوف بيتزا" يودّي على أنهي قسم</label>
+              <select id="pz-target" onchange="pzOfferSave()" style="width:100%;margin-top:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-weight:700;font-family:inherit"></select>
               <div style="font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.7">الأرخص هو اللي بيتحسب هدية، والضريبة والخدمة بتتحسب بعد الهدية.</div>
             </div>
           </div>
@@ -11178,6 +11180,23 @@ function calculatePreviewTotals() {
           pzEl("pz-offer-state").style.color = on ? "var(--primary)" : "var(--secondary)";
           pzEl("pz-offer-opts").style.display = on ? "" : "none";
         }
+        function pzCatNames() {
+          return (window.categoriesData || categoriesData || []).map(function (c) { return c.name; });
+        }
+        function pzRenderTargets(selectedName, selectedIndex) {
+          var sel = pzEl("pz-target");
+          if (!sel) return;
+          var cats = pzCatNames();
+          var html = '<option value="">تلقائي: القسم اللي عليه العرض</option>';
+          html += cats.map(function (n, i) {
+            return '<option value="' + String(n).replace(/"/g, "&quot;") + '" data-i="' + i + '">' + String(n).replace(/</g, "&lt;") + '</option>';
+          }).join("");
+          sel.innerHTML = html;
+          var want = String(selectedName || "");
+          if (want && cats.indexOf(want) > -1) sel.value = want;
+          else if (!want && typeof selectedIndex === "number" && cats[selectedIndex]) sel.value = cats[selectedIndex];
+          else sel.value = "";
+        }
         function pzRenderCats(selected) {
           var cats = (window.categoriesData || categoriesData || []).map(function (c) { return c.name; });
           pzEl("pz-cats").innerHTML = cats.map(function (n) {
@@ -11200,7 +11219,9 @@ function calculatePreviewTotals() {
             pzEl("pz-buy").value = p.buyQty || 2;
             pzEl("pz-free").value = p.freeQty || 1;
             pzCats = (p.scope === "categories" && Array.isArray(p.categories)) ? p.categories.slice() : [];
+            try { if (!(window.categoriesData || categoriesData || []).length) await loadCategories(); } catch (e) {}
             pzRenderCats(pzCats);
+            pzRenderTargets(p.targetCategory || "", p.targetIndex);
             pzStateUI();
           } catch (e) {}
         };
@@ -11209,12 +11230,19 @@ function calculatePreviewTotals() {
           if (!rId) return;
           pzCats = Array.prototype.slice.call(pzEl("pz-cats").querySelectorAll(".ofr-chip.on")).map(function (c) { return c.getAttribute("data-n"); });
           var ui = Object.assign({}, pzUI || {});
+          var tgtEl = pzEl("pz-target");
+          var tgt = tgtEl ? String(tgtEl.value || "") : "";
+          var tgtIdx = null;
+          if (tgt && tgtEl && tgtEl.selectedIndex > 0) tgtIdx = Number(tgtEl.options[tgtEl.selectedIndex].getAttribute("data-i"));
+          if (tgtIdx === null && tgt) { var ci = pzCatNames().indexOf(tgt); if (ci > -1) tgtIdx = ci; }
           ui.pizzaOffer = {
             enabled: pzEl("pz-offer-enabled").checked,
             buyQty: Math.max(1, Math.min(20, Math.floor(Number(pzEl("pz-buy").value) || 2))),
             freeQty: Math.max(1, Math.min(20, Math.floor(Number(pzEl("pz-free").value) || 1))),
             scope: pzCats.length ? "categories" : "all",
             categories: pzCats.slice(),
+            targetCategory: tgt,
+            targetIndex: tgtIdx,
             title: "التالتة علينا",
             buttonText: "شوف بيتزا"
           };

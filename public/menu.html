@@ -2027,7 +2027,7 @@
       }
       .pz-band-in::before { top: 0; transform: rotate(180deg); }
       .pz-band-in::after { bottom: 0; }
-      .pz-band-art { width: 92px; flex: none; transform: rotate(-6deg); filter: drop-shadow(0 8px 10px rgba(20, 8, 4, .3)); }
+      .pz-band-art { width: 92px; flex: none; transform: rotate(-6deg); }
       .pz-band-art img { display: block; width: 100%; height: auto; }
       .pz-band-col { flex: 1; min-width: 0; text-align: right; }
       .pz-band-stamp { display: inline-block; background: #a5231a; color: #fdf6e6; font-weight: 900; font-size: 15px; line-height: 1; padding: 5px 9px 6px; border-radius: 4px; transform: rotate(-6deg); }
@@ -2060,7 +2060,7 @@
         border: 1px solid rgba(142, 26, 18, .28); background: rgba(253, 246, 230, .92); color: #8e1a12;
         font-size: 18px; line-height: 1; font-weight: 700; cursor: pointer;
       }
-      .pz-art { width: 168px; display: block; margin: 0 auto 8px; position: relative; z-index: 2; transform: rotate(-6deg); filter: drop-shadow(0 14px 16px rgba(20, 8, 4, .35)); }
+      .pz-art { width: 168px; display: block; margin: 0 auto 8px; position: relative; z-index: 2; transform: rotate(-6deg); }
       .pz-stick {
         position: absolute; right: 14px; top: 26px; width: 56px; height: 56px; border-radius: 50%;
         background: #e8c06a; border: 2.5px dashed #8e1a12; display: flex; align-items: center; justify-content: center;
@@ -3780,8 +3780,11 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
         if (appliedCoupon) {
           discountVal = appliedCoupon.amount;
         }
+        const pzGift = (typeof window.pizzaOfferGift === "function") ? window.pizzaOfferGift() : { amount: 0, count: 0 };
+        const giftVal = Math.min(subTotal, Number(pzGift.amount) || 0);
+        const netSub = Math.max(0, subTotal - giftVal);
         if (typeof window.calculateOrderOfferDiscount === "function") {
-          discountVal += window.calculateOrderOfferDiscount(subTotal);
+          discountVal += window.calculateOrderOfferDiscount(netSub);
         }
 
         const orderTypeInput = document.querySelector(
@@ -3791,12 +3794,12 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
           ? orderTypeInput.value
           : "dining";
 
-        const taxVal = (subTotal * accounting.tax) / 100;
+        const taxVal = (netSub * accounting.tax) / 100;
         const serviceVal =
           currentOrderType === "dining"
-            ? (subTotal * accounting.service) / 100
+            ? (netSub * accounting.service) / 100
             : 0;
-        let grandTotal = subTotal + taxVal + serviceVal - discountVal;
+        let grandTotal = netSub + taxVal + serviceVal - discountVal;
         if (grandTotal < 0) grandTotal = 0;
         const dvZ = currentOrderType === "delivery" ? dvZone() : null;
         const dvFee = dvZ ? Number(dvZ.price) || 0 : 0;
@@ -3813,6 +3816,10 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
 
         const curUnit = isEn() ? " EGP" : " ج.م";
         let detailsHTML = `<div style="display:flex; justify-content:space-between; margin-bottom:5px; color:var(--text-sub)"><span>${isEn() ? "Subtotal:" : "المجموع:"}</span><span>${subTotal.toLocaleString()}${curUnit}</span></div>`;
+
+        if (giftVal > 0) {
+          detailsHTML += `<div style="display:flex; justify-content:space-between; margin-bottom:5px; color:var(--success); font-weight:bold;"><span>${isEn() ? "Pizza offer gift:" : "هدية عرض البيتزا:"}</span><span>-${giftVal.toLocaleString()}${curUnit}</span></div>`;
+        }
 
         if (typeof window.getOrderOfferStatus === "function") {
           const offerStatus = window.getOrderOfferStatus(subTotal);
@@ -4011,9 +4018,14 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
             if (cleanItemNote(item.note)) msg += `   📝 ${cleanItemNote(item.note)}\n`;
         }
 
-        const taxVal = (total * accounting.tax) / 100;
+        const pzGiftW = (typeof window.pizzaOfferGift === "function") ? window.pizzaOfferGift() : { amount: 0, count: 0 };
+        const giftValW = Math.min(total, Number(pzGiftW.amount) || 0);
+        const netTotalW = Math.max(0, total - giftValW);
+        if (giftValW > 0) msg += `*${pzGiftW.label || "هدية عرض البيتزا"}:* -${giftValW} ج.م\n`;
+
+        const taxVal = (netTotalW * accounting.tax) / 100;
         const serviceVal =
-            orderType === "dining" ? (total * accounting.service) / 100 : 0;
+            orderType === "dining" ? (netTotalW * accounting.service) / 100 : 0;
 
         let discountVal = 0;
         if (appliedCoupon) {
@@ -4021,14 +4033,14 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
             msg += `🎟️ خصم كوبون (${appliedCoupon.code}): -${discountVal} ج.م\n`;
         }
         const offerDiscount = typeof window.calculateOrderOfferDiscount === "function"
-            ? window.calculateOrderOfferDiscount(total)
+            ? window.calculateOrderOfferDiscount(netTotalW)
             : 0;
         if (offerDiscount > 0) {
             discountVal += offerDiscount;
             msg += `🎉 خصم العرض: -${offerDiscount} ج.م\n`;
         }
 
-        const grandTotal = total + taxVal + serviceVal - discountVal;
+        const grandTotal = netTotalW + taxVal + serviceVal - discountVal;
 
         if (accounting.tax > 0)
             msg += `ضريبة (${accounting.tax}%): ${taxVal} ج.م\n`;
@@ -4070,15 +4082,20 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
             subTotal += cart[id].price * cart[id].qty;
         }
 
-        const taxVal = (subTotal * accounting.tax) / 100;
-        const serviceVal = orderType === "dining" ? (subTotal * accounting.service) / 100 : 0;
+        const pzGiftS = (typeof window.pizzaOfferGift === "function") ? window.pizzaOfferGift() : { amount: 0, count: 0 };
+        const giftValS = Math.min(subTotal, Number(pzGiftS.amount) || 0);
+        const netSubS = Math.max(0, subTotal - giftValS);
+        if (giftValS > 0) items.push({ name: pzGiftS.label || "هدية عرض البيتزا", qty: 1, price: 0 });
+
+        const taxVal = (netSubS * accounting.tax) / 100;
+        const serviceVal = orderType === "dining" ? (netSubS * accounting.service) / 100 : 0;
         const couponDiscount = appliedCoupon ? appliedCoupon.amount : 0;
         const offerDiscount = typeof window.calculateOrderOfferDiscount === "function"
-            ? window.calculateOrderOfferDiscount(subTotal)
+            ? window.calculateOrderOfferDiscount(netSubS)
             : 0;
         const discountVal = couponDiscount + offerDiscount;
 
-        let finalTotal = subTotal + taxVal + serviceVal - discountVal;
+        let finalTotal = netSubS + taxVal + serviceVal - discountVal;
         if (finalTotal < 0) finalTotal = 0;
 
         Swal.fire({
@@ -4094,7 +4111,7 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
                     restaurantId: restaurantId,
                     tableNumber: finalTableValue,
                     items: items,
-                    subTotal: subTotal,
+                    subTotal: netSubS,
                     taxAmount: taxVal,
                     serviceAmount: serviceVal,
                     couponCode: appliedCoupon ? appliedCoupon.code : null,
@@ -4908,17 +4925,38 @@ function trackOrder(orderId) {
             nums: buy === 2 && free === 1 ? "٢+١" : arNums(buy) + "+" + arNums(free),
             title: String(p.title || "التالتة علينا").slice(0, 60),
             message: String(p.message || ("اشتري " + arNums(buy) + " بيتزا وخد التالتة مجاناً")).slice(0, 160),
-            button: String(p.buttonText || "شوف بيتزا").slice(0, 30)
+            button: String(p.buttonText || "شوف بيتزا").slice(0, 30),
+            target: String(p.targetCategory || "").trim(),
+            targetIndex: (typeof p.targetIndex === "number" && p.targetIndex >= 0) ? p.targetIndex : null
           };
         }
         function esc2(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
-        function targetSection(cfg) {
-          var cats = (cfg.cats.length ? cfg.cats : (window.__restaurant && window.__restaurant.customUI && window.__restaurant.customUI.categoryNamesEn ? [] : [])).slice();
-          if (!cats.length) {
-            var menu = Array.isArray(window.__rawMenu) ? window.__rawMenu : [];
-            if (menu.length) cats = [menu[0].category];
+        function normAr(s) {
+          return String(s == null ? "" : s).replace(/[\u0640\u064B-\u0652]/g, "")
+            .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627").replace(/\u0649/g, "\u064A").replace(/\u0629/g, "\u0647")
+            .replace(/\s+/g, " ").trim().toLowerCase();
+        }
+        function sectionByCategory(name) {
+          var n = normAr(name);
+          if (!n) return null;
+          var direct = document.getElementById("sec-" + name);
+          if (direct) return direct;
+          var secs = document.querySelectorAll(".menu-section");
+          for (var i = 0; i < secs.length; i++) {
+            if (normAr(secs[i].getAttribute("data-category")) === n) return secs[i];
           }
-          return cats.length ? document.getElementById("sec-" + cats[0]) : null;
+          return null;
+        }
+        function targetSection(cfg) {
+          if (cfg.target) { var t = sectionByCategory(cfg.target); if (t) return t; }
+          for (var i = 0; i < cfg.cats.length; i++) { var s = sectionByCategory(cfg.cats[i]); if (s) return s; }
+          if (cfg.targetIndex !== null) {
+            var secs = document.querySelectorAll(".menu-section");
+            if (cfg.targetIndex < secs.length) return secs[cfg.targetIndex];
+          }
+          var menu = Array.isArray(window.__rawMenu) ? window.__rawMenu : [];
+          if (menu.length) { var f = sectionByCategory(menu[0].category); if (f) return f; }
+          return document.querySelector(".menu-section");
         }
         function renderBand(cfg) {
           if (document.getElementById("pz-band")) return;
@@ -4973,6 +5011,33 @@ function trackOrder(orderId) {
           pop.querySelector(".pz-btn").addEventListener("click", function () { close(); scrollToOffer(cfg); });
           document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
         }
+        // الهدية حقيقية: نفس قاعدة السيرفر، فالعميل يشوفها في السلة والطلب بيحفظها.
+        function giftOf() {
+          var none = { amount: 0, count: 0, label: "هدية عرض البيتزا" };
+          var cfg = cfgOf(window.__restaurant);
+          if (!cfg) return none;
+          var menu = Array.isArray(window.__rawMenu) ? window.__rawMenu : [];
+          var byId = {};
+          menu.forEach(function (p) { if (p && p._id) byId[p._id] = p; });
+          var prices = [];
+          try {
+            for (var k in cart) {
+              if (!Object.prototype.hasOwnProperty.call(cart, k)) continue;
+              var it = cart[k];
+              if (!it) continue;
+              var prod = byId[it._id] || null;
+              if (cfg.cats.length && (!prod || cfg.cats.indexOf(prod.category) === -1)) continue;
+              var q = Math.max(0, Math.floor(Number(it.qty) || 0));
+              for (var i = 0; i < q; i++) prices.push(Number(it.price) || 0);
+            }
+          } catch (e) { return none; }
+          prices.sort(function (a, b) { return a - b; });
+          var freeCount = Math.floor(prices.length / (cfg.buy + cfg.free)) * cfg.free;
+          var amount = 0;
+          for (var j = 0; j < freeCount && j < prices.length; j++) amount += prices[j];
+          return { amount: amount, count: freeCount, label: "هدية عرض البيتزا" };
+        }
+        window.pizzaOfferGift = giftOf;
         window.initPizzaOffer = function (restaurant) {
           var cfg = cfgOf(restaurant);
           if (!cfg) return;
