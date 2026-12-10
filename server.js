@@ -2954,7 +2954,32 @@ app.patch("/api/v1/reservations/settings", protect, restrictTo("owner", "admin")
     res.status(400).json({ message: err.message });
   }
 });
-app.post("/api/v1/sales/join", upload.single('image'), async (req, res) => {
+// Small in-memory per-IP limiter for public endpoints that cost real work.
+// Kept dependency-free on purpose: a handful of counters is all these routes need.
+function perIpLimit({ windowMs, max }) {
+  const hits = new Map();
+  return function perIpLimitMiddleware(req, res, next) {
+    const ip = String((req.socket && req.socket.remoteAddress) || req.ip || "").replace(/^::ffff:/i, "") || "unknown";
+    const now = Date.now();
+    if (hits.size > 5000) {
+      for (const [key, entry] of hits) { if (now - entry.start >= windowMs) hits.delete(key); }
+    }
+    const entry = hits.get(ip);
+    if (!entry || now - entry.start >= windowMs) {
+      hits.set(ip, { start: now, count: 1 });
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      const retryAfter = Math.max(1, Math.ceil((entry.start + windowMs - now) / 1000));
+      res.set("Retry-After", String(retryAfter));
+      return res.status(429).json({ status: "fail", message: "طلبات كتير في وقت قصير، جرّب بعد شوية", code: "RATE_LIMITED" });
+    }
+    return next();
+  };
+}
+
+app.post("/api/v1/sales/join", perIpLimit({ windowMs: 10 * 60 * 1000, max: 5 }), upload.single('image'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: "يرجى رفع صورة" });
     const { data: newRequest, error } = await supabase.from('sales_requests').insert([{ 
@@ -3574,7 +3599,14 @@ app.post("/api/v1/platform/push-subscribe", protect, restrictTo("admin"), async 
     if (deviceToken.length < 20 || deviceToken.length > 4096) {
       return res.status(400).json({ message: "رمز جهاز Android غير صالح" });
     }
-    await ensurePlatformPushTable().catch(() => {});
+    const tableReady = await ensurePlatformPushTable().catch(() => false);
+    if (!tableReady) {
+      return res.status(503).json({
+        status: "fail",
+        message: "إشعارات المنصة مش مهيأة على السيرفر: لازم DATABASE_URL أو SUPABASE_DB_URL",
+        code: "PLATFORM_PUSH_NOT_CONFIGURED",
+      });
+    }
     await platformPush.bindDevice(req.user._id, deviceToken, String(req.body?.platform || "android"));
     res.status(201).json({ status: "success", data: { scope: "platform" } });
   } catch (err) {
@@ -3586,6 +3618,14 @@ app.post("/api/v1/platform/push-unsubscribe", protect, restrictTo("admin"), asyn
   try {
     const deviceToken = String(req.body?.token || "").trim();
     if (!deviceToken) return res.status(400).json({ message: "رمز الجهاز مطلوب" });
+    const tableReady = await ensurePlatformPushTable().catch(() => false);
+    if (!tableReady) {
+      return res.status(503).json({
+        status: "fail",
+        message: "إشعارات المنصة مش مهيأة على السيرفر: لازم DATABASE_URL أو SUPABASE_DB_URL",
+        code: "PLATFORM_PUSH_NOT_CONFIGURED",
+      });
+    }
     await platformPush.unbindDevice(deviceToken);
     res.status(200).json({ status: "success" });
   } catch (err) {
