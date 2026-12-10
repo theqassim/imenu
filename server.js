@@ -3422,7 +3422,10 @@ app.get("/api/v1/qr.png", async (req, res) => {
     if (!/^https:\/\/(www\.)?imenueg\.com\/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*$/.test(data)) {
       return res.status(400).json({ message: "رابط غير صالح" });
     }
-    const png = await require("qrcode").toBuffer(data, { width: 640, margin: 1, errorCorrectionLevel: "M" });
+    // Error correction level is optional (the owner app asks for H when a logo sits in the centre).
+    const eclParam = String(req.query.ecl || "").trim().toUpperCase();
+    const ecl = ["L", "M", "Q", "H"].includes(eclParam) ? eclParam : "M";
+    const png = await require("qrcode").toBuffer(data, { width: 640, margin: 1, errorCorrectionLevel: ecl });
     res.set("Content-Type", "image/png");
     res.set("Cache-Control", "public, max-age=86400");
     res.send(png);
