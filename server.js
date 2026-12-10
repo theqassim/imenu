@@ -14,6 +14,7 @@ const multer = require("multer");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const webPush = require("web-push");
 const { createOwnerPush } = require("./owner-push");
+const { createPlatformPush } = require("./platform-push");
 const { Server } = require("socket.io");
 const http = require("http");
 const cron = require("node-cron");
@@ -37,6 +38,13 @@ const ownerPush = createOwnerPush({
   supabase,
   sendFirebasePush: (deviceToken, payload) => sendFirebasePush(deviceToken, payload),
   webPush,
+});
+
+// Platform push is the owner push's mirror image: its own table, no venue id, and
+// every message stamped scope=platform so a super admin phone only ever sees it.
+const platformPush = createPlatformPush({
+  supabase,
+  sendFirebasePush: (deviceToken, payload) => sendFirebasePush(deviceToken, payload),
 });
 
 
@@ -1315,6 +1323,43 @@ app.get("/api/v1/restaurants", protect, async (req, res) => {
 
 let _offersColumnReady = false;
 let _offersMigrationPromise = null;
+// The platform push table lives beside push_subscriptions, never inside it: a venue
+// token must never be a candidate for a platform send and the other way round.
+let _platformPushTableReady = false;
+let _platformPushTablePromise = null;
+function ensurePlatformPushTable() {
+  if (_platformPushTableReady) return Promise.resolve(true);
+  if (_platformPushTablePromise) return _platformPushTablePromise;
+  _platformPushTablePromise = (async () => {
+    const dbUrl = process.env.SUPABASE_DB_URL ||
+      (/^postgres(ql)?:\/\//i.test(process.env.DATABASE_URL || "") ? process.env.DATABASE_URL : "");
+    if (!dbUrl) return false;
+    let client = null;
+    try {
+      const { Client } = require("pg");
+      client = new Client({ connectionString: dbUrl, ssl: { rejectUnauthorized: false } });
+      client.on("error", (e) => console.error("pg client error (platform push):", e.message));
+      await client.connect();
+      await client.query(`CREATE TABLE IF NOT EXISTS public.platform_push_subscriptions (
+        endpoint text PRIMARY KEY,
+        admin_user_id text,
+        platform text NOT NULL DEFAULT 'android',
+        created_at timestamptz NOT NULL DEFAULT now()
+      )`);
+      await client.query("NOTIFY pgrst, 'reload schema'");
+      _platformPushTableReady = true;
+      return true;
+    } catch (e) {
+      console.error("platform push table not ready:", e.message);
+      return false;
+    } finally {
+      if (client) { try { await client.end(); } catch (_) {} }
+      _platformPushTablePromise = null;
+    }
+  })();
+  return _platformPushTablePromise;
+}
+
 function ensureOffersColumn() {
   if (_offersColumnReady) return Promise.resolve(true);
   if (_offersMigrationPromise) return _offersMigrationPromise;
@@ -2918,6 +2963,12 @@ app.post("/api/v1/sales/join", upload.single('image'), async (req, res) => {
     
     if (error) throw error;
     if (req.io) req.io.emit("new-sales-request", newRequest);
+    platformPush.sendToPlatform({
+      title: "طلب انضمام جديد",
+      body: (newRequest && newRequest.name ? newRequest.name : "مندوب جديد") + " طلب الانضمام للمنصة",
+      type: "sales_request",
+      section: "requests",
+    }).catch(() => {});
     res.status(201).json({ status: "success", data: newRequest });
   } catch (err) { res.status(400).json({ message: err.message }); }
 });
@@ -3513,6 +3564,35 @@ app.post("/api/v1/owner/fcm-unsubscribe", protect, restrictTo("owner"), async (r
   }
 });
 
+// Platform push: one row per super admin device, no venue, scope=platform on every send.
+app.post("/api/v1/platform/push-subscribe", protect, restrictTo("admin"), async (req, res) => {
+  try {
+    if (!firebaseServiceAccount?.client_email || !firebaseServiceAccount?.private_key || !firebaseServiceAccount?.project_id) {
+      return res.status(503).json({ message: "إشعارات Android الفورية غير مهيأة على السيرفر" });
+    }
+    const deviceToken = String(req.body?.token || "").trim();
+    if (deviceToken.length < 20 || deviceToken.length > 4096) {
+      return res.status(400).json({ message: "رمز جهاز Android غير صالح" });
+    }
+    await ensurePlatformPushTable().catch(() => {});
+    await platformPush.bindDevice(req.user._id, deviceToken, String(req.body?.platform || "android"));
+    res.status(201).json({ status: "success", data: { scope: "platform" } });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+app.post("/api/v1/platform/push-unsubscribe", protect, restrictTo("admin"), async (req, res) => {
+  try {
+    const deviceToken = String(req.body?.token || "").trim();
+    if (!deviceToken) return res.status(400).json({ message: "رمز الجهاز مطلوب" });
+    await platformPush.unbindDevice(deviceToken);
+    res.status(200).json({ status: "success" });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
 async function getFirebaseAccessToken() {
   return getScopedFirebaseToken(
     "https://www.googleapis.com/auth/firebase.messaging",
@@ -3575,6 +3655,8 @@ async function sendFirebasePush(deviceToken, payloadObj) {
         ratingId: String(payloadObj.ratingId || ""),
         type: String(payloadObj.type || "rating"),
         restaurantId: String(payloadObj.restaurantId || ""),
+        scope: String(payloadObj.scope || ""),
+        section: String(payloadObj.section || ""),
       },
       android: {
         priority: "HIGH",
