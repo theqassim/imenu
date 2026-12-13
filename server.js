@@ -2995,7 +2995,7 @@ app.post("/api/v1/sales/join", perIpLimit({ windowMs: 10 * 60 * 1000, max: 5 }),
       section: "requests",
     }).catch(() => {});
     res.status(201).json({ status: "success", data: newRequest });
-  } catch (err) { res.status(400).json({ message: err.message }); }
+  } catch (err) { console.error("sales join:", err.message); res.status(400).json({ message: "تعذر إرسال الطلب، جرّب تاني" }); }
 });
 
 app.get("/api/v1/sales/requests", protect, restrictTo("admin"), async (req, res) => {
@@ -3506,7 +3506,8 @@ app.get("/api/v1/qr.png", async (req, res) => {
     res.set("Cache-Control", "public, max-age=86400");
     res.send(png);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error("qr:", err.message);
+    res.status(500).json({ message: "تعذر إنشاء الكود" });
   }
 });
 
