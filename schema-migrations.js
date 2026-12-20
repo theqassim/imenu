@@ -11,6 +11,10 @@ const STEPS = [
     sql: "CREATE TABLE IF NOT EXISTS public.admin_security (key text PRIMARY KEY, value jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()); ALTER TABLE public.admin_security ENABLE ROW LEVEL SECURITY",
   },
   {
+    name: "driver_cloud",
+    sql: "CREATE TABLE IF NOT EXISTS public.driver_cloud (id text PRIMARY KEY, restaurant_id text NOT NULL, kind text NOT NULL, ref text, state text, payload jsonb NOT NULL, consumed_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()); CREATE INDEX IF NOT EXISTS driver_cloud_rid_kind_idx ON public.driver_cloud (restaurant_id, kind, created_at); ALTER TABLE public.driver_cloud ENABLE ROW LEVEL SECURITY",
+  },
+  {
     name: "admin_login_audit",
     sql: "CREATE TABLE IF NOT EXISTS public.admin_login_audit (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), ip text, user_agent text, ok boolean NOT NULL, method text NOT NULL DEFAULT 'password'); ALTER TABLE public.admin_login_audit ENABLE ROW LEVEL SECURITY",
   },
