@@ -247,6 +247,24 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
     });
   }));
 
+  // طلب تسوية: المندوب بيطلب من التطبيق، والكاشير هو اللي بيعتمد على جهازه.
+  // السيرفر بيسجل الطلب كحدث للكاشير، ومش بيحسب فلوس ولا بيسجل تسوية بنفسه.
+  app.post("/api/v1/driver-app/settlements/request", wrap(async (req, res) => {
+    const s = await driverSession(req);
+    if (s.error) return res.status(s.error[0]).json({ message: s.error[1] });
+    const amount = round2(req.body && req.body.amount);
+    if (!(amount > 0)) return res.status(400).json({ message: "المبلغ لازم يكون أكبر من صفر" });
+    const orders = await db.listOrders(s.rid, s.driverId, { includeDone: true });
+    const settled = (await db.listSettlements(s.rid, s.driverId)).reduce((a, x) => a + round2(x.amount), 0);
+    const collected = orders.filter((o) => o.state === "delivered").reduce((a, o) => a + round2(o.totalPrice), 0);
+    const held = round2(Math.max(0, collected - settled));
+    if (!(held > 0)) return res.status(400).json({ message: "مفيش كاش معاك تسلّمه" });
+    if (amount > held + 0.01) return res.status(400).json({ message: "المبلغ أكبر من الكاش اللي معاك (" + held.toFixed(2) + ")" });
+    const at = new Date().toISOString();
+    await db.addEvent(s.rid, { id: crypto.randomBytes(9).toString("hex"), type: "settle_request", orderId: "", driverId: s.driverId, driverName: s.driver.name, amount, at });
+    res.json({ status: "success", data: { amount, at } });
+  }));
+
   app.get("/api/v1/driver-app/orders", wrap(async (req, res) => {
     const s = await driverSession(req);
     if (s.error) return res.status(s.error[0]).json({ message: s.error[1] });
