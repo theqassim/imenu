@@ -168,6 +168,7 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
       const snapshot = {
         venue: clean(body.venueName || row.venueName, 120),
         held: round2(account.held), pending: round2(account.pending),
+        earned: round2(account.owedToDriver), net: round2(account.net), direction: clean(account.direction, 10), amountDue: round2(account.amountDue),
         orders: (Array.isArray(account.orders) ? account.orders.slice(0, 20) : []).map((o) => ({
           orderNum: clean(o.orderNum, 40), createdAt: clean(o.createdAt, 40), totalPrice: round2(o.totalPrice),
           state: clean(o.state, 40), status: clean(o.status, 40), method: clean(o.method, 20),
@@ -295,7 +296,12 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
     const method = clean(req.body && req.body.method, 20);
     if (!METHODS.includes(method)) return res.status(400).json({ message: "اختار طريقة الدفع" });
     if (!await action(got.rid, got.link, "accepted")) return res.status(409).json({ message: "اضغط استلمت الأول" });
-    const event = await record(got.rid, got.link, "delivered", { method });
+    const feeRaw = req.body && req.body.feeInCash;
+    const feeInCash = feeRaw === true || feeRaw === 1 ? 1 : (feeRaw === false || feeRaw === 0 ? 0 : null);
+    if (feeInCash === null && (method === "instapay" || method === "wallet") && round2(got.link.order && got.link.order.deliveryFee) > 0) {
+      return res.status(400).json({ message: "حدد رسوم التوصيل كانت جوه التحويل ولا كاش" });
+    }
+    const event = await record(got.rid, got.link, "delivered", { method, feeInCash });
     res.json({ status: "success", data: { deliveredAt: event.at, method: event.method } });
   }));
 
@@ -487,13 +493,18 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
     const id = clean(req.params.id, 80);
     const method = clean(req.body && req.body.method, 20);
     if (METHODS.indexOf(method) < 0) return res.status(400).json({ message: "اختار طريقة الدفع" });
+    const feeRaw = req.body && req.body.feeInCash;
+    const feeInCash = feeRaw === true || feeRaw === 1 ? 1 : (feeRaw === false || feeRaw === 0 ? 0 : null);
     const orders = await db.listOrders(s.rid, s.driverId, { includeDone: false });
     const order = orders.find((o) => String(o.id) === id);
     if (!order) return res.status(404).json({ message: "الأوردر مش موجود أو مش عليك" });
+    if (feeInCash === null && (method === "instapay" || method === "wallet") && round2(order.deliveryFee) > 0) {
+      return res.status(400).json({ message: "حدد رسوم التوصيل كانت جوه التحويل ولا كاش" });
+    }
     const at = new Date().toISOString();
     // The cloud records the action; the cashier books the money on the PC.
     await db.setOrderState(s.rid, id, "delivered", { deliveredAt: at, collectedMethod: method, collectedByName: s.driver.name });
-    await db.addEvent(s.rid, { id: crypto.randomBytes(9).toString("hex"), type: "delivered", orderId: id, driverId: s.driverId, driverName: s.driver.name, method, at });
+    await db.addEvent(s.rid, { id: crypto.randomBytes(9).toString("hex"), type: "delivered", orderId: id, driverId: s.driverId, driverName: s.driver.name, method, feeInCash, at });
     res.json({ status: "success", data: { deliveredAt: at, method } });
   }));
 

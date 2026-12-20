@@ -122,6 +122,13 @@
 
   <div class="card hidden" id="payCard">
     <div class="sec" style="margin-top:0">العميل حاسب إزاي؟</div>
+    <div class="hidden" id="feeBox" style="margin-bottom:10px">
+      <div style="font-size:12.5px;font-weight:700;color:var(--soft);margin-bottom:6px">رسوم التوصيل (<span id="feeVal"></span>) جوه التحويل ولا كاش؟</div>
+      <div class="pick">
+        <button type="button" class="p" data-fee="0">جوه التحويل</button>
+        <button type="button" class="p" data-fee="1">كاش في إيدي</button>
+      </div>
+    </div>
     <div class="pick" id="methods">
       <button type="button" class="p" aria-pressed="false" data-m="cash"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg></span>كاش</button>
       <button type="button" class="p" aria-pressed="false" data-m="visa"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>فيزا</button>
@@ -150,6 +157,7 @@
   var token = decodeURIComponent(location.pathname.replace(/^\/d\//, "").split("/")[0] || "");
   var api = "/api/v1/driver-link/" + encodeURIComponent(token);
   var method = "";
+  var feeInCash = null;
   var state = { order: null };
 
   function $(id) { return document.getElementById(id); }
@@ -216,6 +224,7 @@
       box.appendChild(row);
     });
     $("total").textContent = money(order.due != null ? order.due : order.totalPrice);
+    if (Number(order.deliveryFee) > 0) { $("feeVal").textContent = money(order.deliveryFee); }
     if (order.orderNote) { $("noteBox").textContent = "ملاحظة العميل: " + order.orderNote; show("noteBox"); }
 
     hide("loading");
@@ -255,6 +264,18 @@
       el.classList.add("on");
       el.setAttribute("aria-pressed", "true");
       method = el.getAttribute("data-m");
+      var needsFee = (method === "instapay" || method === "wallet") && Number(state.order && state.order.deliveryFee) > 0;
+      if (needsFee) { show("feeBox"); } else { hide("feeBox"); feeInCash = null; }
+      $("deliverBtn").disabled = needsFee && feeInCash === null;
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("#feeBox .p"), function (el) {
+    el.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("#feeBox .p"), function (x) { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+      el.classList.add("on");
+      el.setAttribute("aria-pressed", "true");
+      feeInCash = el.getAttribute("data-fee") === "1" ? 1 : 0;
       $("deliverBtn").disabled = false;
     });
   });
@@ -280,7 +301,7 @@
     var b = $("deliverBtn");
     b.disabled = true;
     hide("errBox2");
-    post("/delivered", { method: method }).then(function () {
+    post("/delivered", { method: method, feeInCash: feeInCash }).then(function () {
       fail();
       hide("errorBox");
       show("doneBox");
