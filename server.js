@@ -415,6 +415,28 @@ let sharedPgPool = null;
       if (error) throw error;
     },
     onPosConnect: (socket, rid) => { if (timedReservations) timedReservations.posAttach(socket, rid); } });
+  // Driver app: the offline cashier pushes its delivery orders here, the driver's phone pulls
+  // them over mobile data. Storage is the same Postgres/Supabase backend used for live orders.
+  let driverOrders = null;
+  try {
+    const driverDb = sharedPgPool
+      ? require("./driver-orders-db").pgBackend(sharedPgPool)
+      : (supabaseUrl && supabaseKey ? require("./driver-orders-db").restBackend(supabase) : null);
+    if (driverDb) {
+      driverOrders = require("./driver-orders").createDriverOrders({
+        app,
+        db: driverDb,
+        posDb: db,
+        resolveRestaurant: (slug) => store.getRestaurantBySlug(slug),
+        log: console,
+      });
+    } else {
+      console.warn("⚠️ تخزين تطبيق المندوب مش مضبوط (مفيش قاعدة بيانات)");
+    }
+  } catch (e) {
+    console.error("driver app init:", e.message);
+  }
+
   // Timed reservations: dormant until the owner enables them (customUI.timedReservations.enabled) and sql/reservations.sql has been run.
   {
     const rdb = require("./reservations-db");
@@ -1431,27 +1453,6 @@ function sanitizeOfferBgImages(o) {
     if (typeof t.weight === "string" && ["400", "700", "900"].includes(t.weight.trim())) item.weight = t.weight.trim();
     if (item.color || item.font || item.weight) textStyle[k] = item;
   });
-  // Driver app: the offline cashier pushes its delivery orders here, the driver's phone pulls
-  // them over mobile data. Storage is the same Postgres/Supabase backend used for live orders.
-  let driverOrders = null;
-  try {
-    const driverDb = sharedPgPool
-      ? require("./driver-orders-db").pgBackend(sharedPgPool)
-      : (supabaseUrl && supabaseKey ? require("./driver-orders-db").restBackend(supabase) : null);
-    if (driverDb) {
-      driverOrders = require("./driver-orders").createDriverOrders({
-        app,
-        db: driverDb,
-        posDb: db,
-        resolveRestaurant: (slug) => store.getRestaurantBySlug(slug),
-        log: console,
-      });
-    } else {
-      console.warn("⚠️ تخزين تطبيق المندوب مش مضبوط (مفيش قاعدة بيانات)");
-    }
-  } catch (e) {
-    console.error("driver app init:", e.message);
-  }
 
 
   const _hex = (v) => (typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : "");

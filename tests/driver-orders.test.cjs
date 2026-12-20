@@ -50,7 +50,7 @@ async function call(base, method, path, { body, headers } = {}) {
   });
   let json = null;
   try { json = await res.json(); } catch (_) {}
-  return { status: res.status, json };
+  return { status: res.status, headers: res.headers, json };
 }
 
 const posHeaders = (rid) => ({ "x-imenu-slug": VENUES[rid === "rA" ? "venue-a" : "venue-b"].slug, "x-imenu-key": KEYS[rid] });
@@ -166,6 +166,87 @@ test("driver channel: login, isolation, accept, delivered, cashier events", asyn
   assert.strictEqual(me.today.byMethod.visa, 245);
 });
 
+test("outside driver link: one order only, accept then delivered, then it is dead", async (t) => {
+  const { app } = makeServer();
+  const srv = await listen(app);
+  const base = "http://127.0.0.1:" + srv.address().port;
+  t.after(() => srv.close());
+
+  // the cashier has the order on its machine and asks for a link
+  let r = await call(base, "POST", "/api/v1/pos/driver/link", {
+    headers: posHeaders("rA"),
+    body: {
+      orderId: "rA:2001",
+      driverName: "مندوب شركة",
+      driverPhone: "0155555555",
+      order: {
+        id: "rA:2001", orderNum: 2001, customerName: "عميل خارجي", customerPhone: "01099998888",
+        customerAddress: "المعادي — شارع 9", landmark: "جنب البنك", totalPrice: 320, deliveryFee: 30, subTotal: 330,
+        items: [{ name: "بيتزا", qty: 2, price: 150 }], orderNote: "من غير بصل",
+      },
+    },
+  });
+  assert.strictEqual(r.status, 200);
+  const token = r.json.data.token;
+  assert.ok(token && token.length > 25, "unguessable token");
+  assert.strictEqual(r.json.data.path, "/d/" + token);
+
+  // a wrong key cannot mint a link
+  r = await call(base, "POST", "/api/v1/pos/driver/link", { headers: { "x-imenu-slug": "venue-a", "x-imenu-key": "nope" }, body: { orderId: "rA:2001" } });
+  assert.strictEqual(r.status, 401);
+
+  // the page shows that one order only
+  r = await call(base, "GET", "/api/v1/driver-link/" + encodeURIComponent(token));
+  assert.strictEqual(r.status, 200);
+  const order = r.json.data.order;
+  assert.strictEqual(String(order.orderNum), "2001");
+  assert.strictEqual(order.customerName, "عميل خارجي");
+  assert.strictEqual(order.landmark, "جنب البنك");
+  assert.strictEqual(order.totalPrice, 320);
+  assert.strictEqual(order.items.length, 1);
+  assert.strictEqual(order.driverName, "مندوب شركة");
+  assert.strictEqual(order.acceptedAt, null);
+
+  // an unknown token reveals nothing
+  r = await call(base, "GET", "/api/v1/driver-link/rA~notarealtokenatall123456");
+  assert.strictEqual(r.status, 404);
+
+  assert.strictEqual(r.headers.get("cache-control"), "no-store");
+  r = await call(base, "POST", "/api/v1/driver-link/" + encodeURIComponent(token) + "/delivered", { body: { method: "cash" } });
+  assert.strictEqual(r.status, 409, "must accept first");
+  // accept then delivered
+  r = await call(base, "POST", "/api/v1/driver-link/" + encodeURIComponent(token) + "/accept", { body: {} });
+  assert.strictEqual(r.status, 200);
+  r = await call(base, "POST", "/api/v1/driver-link/" + encodeURIComponent(token) + "/delivered", { body: { method: "bitcoin" } });
+  assert.strictEqual(r.status, 400, "only the four methods");
+  r = await call(base, "POST", "/api/v1/driver-link/" + encodeURIComponent(token) + "/delivered", { body: { method: "instapay" } });
+  assert.strictEqual(r.status, 200);
+
+  // the cashier gets the same two events as the in-house app
+  r = await call(base, "GET", "/api/v1/pos/driver/events", { headers: posHeaders("rA") });
+  const events = r.json.data.events;
+  assert.strictEqual(events.length, 2);
+  assert.strictEqual(events[0].type, "accepted");
+  assert.strictEqual(events[0].orderId, "rA:2001");
+  assert.strictEqual(events[1].type, "delivered");
+  assert.strictEqual(events[1].method, "instapay");
+  assert.strictEqual(events[1].driverName, "مندوب شركة");
+  assert.ok(events.every((e) => e.outside && !e.driverId));
+  await call(base, "POST", "/api/v1/pos/driver/events/ack", { headers: posHeaders("rA"), body: { ids: events.map((e) => e.id) } });
+  r = await call(base, "GET", "/api/v1/pos/driver/events", { headers: posHeaders("rA") });
+  assert.strictEqual(r.json.data.events.length, 0, "cashier confirms the durable event IDs");
+
+  // the link is dead afterwards
+  r = await call(base, "GET", "/api/v1/driver-link/" + encodeURIComponent(token));
+  assert.strictEqual(r.status, 410);
+  r = await call(base, "POST", "/api/v1/driver-link/" + encodeURIComponent(token) + "/delivered", { body: { method: "cash" } });
+  assert.strictEqual(r.status, 410);
+
+  // and it never leaked another venue's order
+  r = await call(base, "GET", "/api/v1/driver-link/" + encodeURIComponent("rB~" + token.split("~").slice(1).join("~")));
+  assert.strictEqual(r.status, 404, "a token for one venue cannot read another venue");
+});
+
 test("driver channel: a venue without a key cannot be reached, and a stale roster logs the driver out", async (t) => {
   const { app, db } = makeServer();
   const srv = await listen(app);
@@ -207,4 +288,41 @@ test("driver channel: PIN brute force is throttled", async (t) => {
     last = r.status;
   }
   assert.strictEqual(last, 429, "after ten wrong codes the phone is told to wait");
+});
+
+
+test("outside links expire or revoke on cashier close; current link and customer details stay order-specific", async (t) => {
+  const { app, db } = makeServer();
+  const srv = await listen(app);
+  t.after(() => srv.close());
+  const base = "http://127.0.0.1:" + srv.address().port;
+  const tokenPath = (token) => "/api/v1/driver-link/" + encodeURIComponent(token);
+  const mint = async (rid) => (await call(base, "POST", "/api/v1/pos/driver/link", {
+    headers: posHeaders(rid), body: { orderId: "same-local-id", driverName: "مندوب", order: { id: "same-local-id", totalPrice: 320, due: 220, customerName: rid } },
+  })).json.data.token;
+  const a = await mint("rA");
+  const b = await mint("rB");
+  const newerA = await mint("rA");
+  assert.equal((await call(base, "GET", tokenPath(a))).status, 404, "replacement voids the older link");
+  let r = await call(base, "GET", tokenPath(newerA));
+  assert.equal(r.json.data.order.customerName, "rA");
+  assert.equal(r.json.data.order.due, 220);
+  const sync = async (rid, body) => call(base, "POST", "/api/v1/pos/driver/sync", { headers: posHeaders(rid), body });
+  await sync("rA", { linkUpdates: [{ id: "same-local-id", totalPrice: 360, due: 180, customerName: "Updated only at A" }] });
+  assert.equal((await call(base, "GET", tokenPath(newerA))).json.data.order.due, 180);
+  await sync("rA", { closedLinks: ["same-local-id"] });
+  assert.equal((await call(base, "GET", tokenPath(newerA))).status, 410, "manual completion/cancellation revokes the link");
+  r = await call(base, "GET", tokenPath(b));
+  assert.equal(r.json.data.order.customerName, "rB");
+  await db.patchRow("rB", "link:same-local-id", null, { expiresAt: new Date(Date.now() - 5).toISOString() });
+  assert.equal((await call(base, "GET", tokenPath(b))).status, 410, "hard expiration needs no cashier");
+  assert.equal((await db.listSettlements("rA", "")).length, 0);
+});
+
+test("roster storage keeps identical POS driver IDs at different venues", async () => {
+  const db = memoryBackend();
+  await db.setRoster("rA", [{ id: "1", name: "A" }]);
+  await db.setRoster("rB", [{ id: "1", name: "B" }]);
+  assert.equal((await db.getDriver("rA", "1")).name, "A");
+  assert.equal((await db.getDriver("rB", "1")).name, "B");
 });

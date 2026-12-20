@@ -155,6 +155,23 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
     await db.setRoster(auth.rid, roster);
     await db.upsertOrders(auth.rid, orders);
     await db.setSettlements(auth.rid, settlements);
+    const closedLinks = Array.isArray(body.closedLinks) ? body.closedLinks.slice(0, 1000).map((id) => clean(id, 80)).filter(Boolean) : [];
+    for (const id of closedLinks) {
+      const current = await db.getRow(auth.rid, linkId(id));
+      if (current?.state === "active") await db.patchRow(auth.rid, linkId(id), "closed", { order: null });
+    }
+    for (const o of Array.isArray(body.linkUpdates) ? body.linkUpdates.slice(0, 200) : []) {
+      const id = clean(o && o.id, 80);
+      if (!id) continue;
+      const current = await db.getRow(auth.rid, linkId(id));
+      if (current?.state !== "active") continue;
+      if (Date.parse(current.expiresAt) <= Date.now() || await action(auth.rid, current, "delivered")) {
+        await db.patchRow(auth.rid, linkId(id), "closed", { order: null });
+        continue;
+      }
+      const latest = linkSnapshot(o, current.order.driverName);
+      if (JSON.stringify(current.order) !== JSON.stringify(latest)) await db.patchRow(auth.rid, linkId(id), null, { order: latest });
+    }
     res.json({ status: "success", data: { roster: roster.length, orders: orders.length, settlements: settlements.length } });
   }));
 
@@ -169,9 +186,98 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
   app.post("/api/v1/pos/driver/events/ack", wrap(async (req, res) => {
     const auth = await posVenue(req);
     if (auth.error) return res.status(auth.error[0]).json({ message: auth.error[1] });
-    const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.slice(0, 200).map((i) => clean(i, 80)) : [];
+    const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.slice(0, 200).map((i) => clean(i, 100)) : [];
     await db.ackEvents(auth.rid, ids);
     res.json({ status: "success", data: { acked: ids.length } });
+  }));
+
+  // ================= outside driver: a single-order web link =================
+  // مندوب شركة برّه مالوش حساب ولا كود. الكاشير بيديله لينك على واتساب، واللينك بيفتح صفحة
+  // فيها الأوردر ده بس، وبيقفل لوحده لما الأوردر يتسلّم أو بعد المدة.
+
+  const LINK_HOURS = 8;
+  const privacyHeaders = (req, res, next) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" });
+    next();
+  };
+  app.use("/api/v1/driver-link", privacyHeaders);
+  app.get("/d/:token", privacyHeaders, (req, res) => {
+    res.sendFile(require("path").join(__dirname, "public", "driver-link.html"), { cacheControl: false });
+  });
+
+  const linkId = (orderId) => "link:" + orderId;
+  const actionId = (link, action) => "link:" + sha256(link.orderId) + ":" + action;
+  const action = (rid, link, type) => db.getRow(rid, "ev:" + actionId(link, type));
+  async function findLink(token) {
+    const [rid, encoded, secret, extra] = String(token || "").split("~");
+    if (extra !== undefined || !rid || !/^[A-Za-z0-9_.-]{1,80}$/.test(rid) || !/^[A-Za-z0-9_-]{1,110}$/.test(encoded || "") || !/^[A-Za-z0-9_-]{32}$/.test(secret || "")) return null;
+    const orderId = Buffer.from(encoded, "base64url").toString("utf8");
+    const link = await db.getRow(rid, linkId(orderId));
+    if (!link || !safeEqualHex(link.secretHash, sha256(secret))) return null;
+    return { rid, link };
+  }
+  async function openLink(req, res) {
+    const found = await findLink(req.params.token);
+    if (!found) { res.status(404).json({ message: "اللينك مش موجود" }); return null; }
+    if (found.link.state !== "active" || Date.parse(found.link.expiresAt) <= Date.now() || await action(found.rid, found.link, "delivered")) {
+      res.status(410).json({ message: "اللينك انتهى أو الأوردر اتقفل، كلّم المطعم" }); return null;
+    }
+    return found;
+  }
+
+  const linkSnapshot = (o, driverName) => ({
+      orderNum: clean(o.orderNum, 40), customerName: clean(o.customerName, 120), customerPhone: clean(o.customerPhone, 40),
+      customerAddress: clean(o.customerAddress, 400), landmark: clean(o.landmark, 200), totalPrice: round2(o.totalPrice), due: Number.isFinite(Number(o.due)) && o.due != null ? Math.min(round2(o.totalPrice), Math.max(0, round2(o.due))) : round2(o.totalPrice),
+      items: Array.isArray(o.items) ? o.items.slice(0, 100).map((it) => ({ name: clean(it.name, 160), qty: Number(it.qty) || 1, price: round2(it.price) })) : [],
+      orderNote: clean(o.orderNote, 300), driverName: clean(driverName, 120),
+  });
+
+  app.post("/api/v1/pos/driver/link", wrap(async (req, res) => {
+    const auth = await posVenue(req);
+    if (auth.error) return res.status(auth.error[0]).json({ message: auth.error[1] });
+    const body = req.body || {};
+    const orderId = clean(body.orderId, 80);
+    const o = body.order;
+    if (!orderId || !o || typeof o !== "object" || clean(o.id, 80) !== orderId) return res.status(400).json({ message: "بيانات الأوردر مطلوبة" });
+    const previous = await db.getRow(auth.rid, linkId(orderId));
+    if (previous && (previous.state !== "active" || await action(auth.rid, previous, "delivered"))) return res.status(409).json({ message: "الأوردر اتقفل خلاص" });
+    const secret = crypto.randomBytes(24).toString("base64url");
+    const token = auth.rid + "~" + Buffer.from(orderId).toString("base64url") + "~" + secret;
+    const expiresAt = new Date(Date.now() + LINK_HOURS * 3600 * 1000).toISOString();
+    const order = linkSnapshot(o, body.driverName);
+    await db.putRow(auth.rid, { id: linkId(orderId), kind: "link", ref: orderId, state: "active", payload: {
+      orderId, order, venueName: clean(auth.restaurant.name, 120), secretHash: sha256(secret), expiresAt,
+    } });
+    res.set("Cache-Control", "no-store");
+    res.json({ status: "success", data: { token, path: "/d/" + token, expiresAt } });
+  }));
+
+  app.get("/api/v1/driver-link/:token", wrap(async (req, res) => {
+    const got = await openLink(req, res);
+    if (!got) return;
+    const { rid, link } = got;
+    const event = await action(rid, link, "accepted");
+    res.json({ status: "success", data: { order: { ...link.order, acceptedAt: event?.at || null }, venue: { name: link.venueName }, expiresAt: link.expiresAt } });
+  }));
+
+  const record = (rid, link, type, extra) => db.recordEventOnce(rid, {
+    id: actionId(link, type), type, orderId: link.orderId, driverId: "", driverName: link.order.driverName,
+    outside: true, at: new Date().toISOString(), ...extra,
+  });
+  app.post("/api/v1/driver-link/:token/accept", wrap(async (req, res) => {
+    const got = await openLink(req, res);
+    if (!got) return;
+    const event = await record(got.rid, got.link, "accepted");
+    res.json({ status: "success", data: { acceptedAt: event.at } });
+  }));
+  app.post("/api/v1/driver-link/:token/delivered", wrap(async (req, res) => {
+    const got = await openLink(req, res);
+    if (!got) return;
+    const method = clean(req.body && req.body.method, 20);
+    if (!METHODS.includes(method)) return res.status(400).json({ message: "اختار طريقة الدفع" });
+    if (!await action(got.rid, got.link, "accepted")) return res.status(409).json({ message: "اضغط استلمت الأول" });
+    const event = await record(got.rid, got.link, "delivered", { method });
+    res.json({ status: "success", data: { deliveredAt: event.at, method: event.method } });
   }));
 
   // ================= driver app =================
