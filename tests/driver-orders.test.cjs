@@ -326,3 +326,51 @@ test("roster storage keeps identical POS driver IDs at different venues", async 
   assert.equal((await db.getDriver("rA", "1")).name, "A");
   assert.equal((await db.getDriver("rB", "1")).name, "B");
 });
+
+
+test("company driver account link: long-lived page, his own snapshot only, settle request reaches the cashier", async (t) => {
+  const { app } = makeServer();
+  const srv = await listen(app);
+  t.after(() => srv.close());
+  const base = "http://127.0.0.1:" + srv.address().port;
+  const mint = (rid, driverKey) => call(base, "POST", "/api/v1/pos/driver/account-link", { headers: posHeaders(rid), body: { driverKey, driverName: "مندوب شركة", driverPhone: "0155" } });
+  let r = await mint("rA", "o:p:0155");
+  assert.strictEqual(r.status, 200);
+  const token = r.json.data.token;
+  assert.ok(r.json.data.path.startsWith("/d/me/"));
+  const house = await mint("rA", "i:p:0155");
+  assert.strictEqual(house.status, 400, "in-house drivers do not get this link: " + JSON.stringify(house.json));
+  assert.strictEqual((await call(base, "POST", "/api/v1/pos/driver/account-link", { headers: { "x-imenu-slug": "venue-a", "x-imenu-key": "nope" }, body: { driverKey: "o:p:0155" } })).status, 401);
+
+  r = await call(base, "GET", "/api/v1/driver-account/" + encodeURIComponent(token));
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.data.driver.name, "مندوب شركة");
+  assert.strictEqual(r.json.data.account, null, "no snapshot until the cashier pushes");
+
+  await call(base, "POST", "/api/v1/pos/driver/sync", { headers: posHeaders("rA"), body: {
+    venueName: "مطعم أ",
+    accounts: [{ key: "o:p:0155", held: 275, pending: 90, orders: [{ orderNum: 1042, createdAt: "2026-12-20 20:00:00", totalPrice: 245, state: "delivered", status: "completed", method: "cash" }], handovers: [{ amount: 100, by: "الكاشير", createdAt: "2026-12-20 19:00:00" }] }],
+  } });
+  r = await call(base, "GET", "/api/v1/driver-account/" + encodeURIComponent(token));
+  assert.strictEqual(r.json.data.account.held, 275);
+  assert.strictEqual(r.json.data.account.orders.length, 1);
+  assert.strictEqual(r.json.data.account.handovers[0].amount, 100);
+  assert.strictEqual(r.json.data.venue.name, "مطعم أ");
+
+  const parts = token.split("~");
+  assert.strictEqual((await call(base, "GET", "/api/v1/driver-account/" + encodeURIComponent(parts[0] + "~" + parts[1] + "~" + "x".repeat(32)))).status, 404);
+  assert.strictEqual((await call(base, "GET", "/api/v1/driver-account/" + encodeURIComponent("rB~" + parts[1] + "~" + parts[2]))).status, 404);
+
+  assert.strictEqual((await call(base, "POST", "/api/v1/driver-account/" + encodeURIComponent(token) + "/settle", { body: { amount: 300 } })).status, 400);
+  r = await call(base, "POST", "/api/v1/driver-account/" + encodeURIComponent(token) + "/settle", { body: { amount: 275 } });
+  assert.strictEqual(r.status, 200);
+  r = await call(base, "GET", "/api/v1/pos/driver/events", { headers: posHeaders("rA") });
+  const ev = r.json.data.events.find((e) => e.type === "settle_request");
+  assert.strictEqual(ev.outside, true);
+  assert.strictEqual(ev.driverKey, "o:p:0155");
+  assert.strictEqual(ev.amount, 275);
+
+  const again = await mint("rA", "o:p:0155");
+  assert.strictEqual((await call(base, "GET", "/api/v1/driver-account/" + encodeURIComponent(token))).status, 404);
+  assert.strictEqual((await call(base, "GET", "/api/v1/driver-account/" + encodeURIComponent(again.json.data.token))).status, 200);
+});

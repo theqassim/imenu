@@ -160,6 +160,25 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
       const current = await db.getRow(auth.rid, linkId(id));
       if (current?.state === "active") await db.patchRow(auth.rid, linkId(id), "closed", { order: null });
     }
+    for (const account of Array.isArray(body.accounts) ? body.accounts.slice(0, 100) : []) {
+      const key = clean(account && account.key, 120);
+      if (!/^o:(p|n):/.test(key)) continue;
+      const row = await db.getRow(auth.rid, acctId(key));
+      if (!row || row.state !== "active") continue;
+      const snapshot = {
+        venue: clean(body.venueName || row.venueName, 120),
+        held: round2(account.held), pending: round2(account.pending),
+        orders: (Array.isArray(account.orders) ? account.orders.slice(0, 20) : []).map((o) => ({
+          orderNum: clean(o.orderNum, 40), createdAt: clean(o.createdAt, 40), totalPrice: round2(o.totalPrice),
+          state: clean(o.state, 40), status: clean(o.status, 40), method: clean(o.method, 20),
+        })),
+        handovers: (Array.isArray(account.handovers) ? account.handovers.slice(0, 20) : []).map((h) => ({
+          amount: round2(h.amount), note: clean(h.note, 120), by: clean(h.by, 80), createdAt: clean(h.createdAt, 40),
+        })),
+        updatedAt: new Date().toISOString(),
+      };
+      await db.patchRow(auth.rid, acctId(key), null, { snapshot });
+    }
     for (const o of Array.isArray(body.linkUpdates) ? body.linkUpdates.slice(0, 200) : []) {
       const id = clean(o && o.id, 80);
       if (!id) continue;
@@ -278,6 +297,77 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
     if (!await action(got.rid, got.link, "accepted")) return res.status(409).json({ message: "اضغط استلمت الأول" });
     const event = await record(got.rid, got.link, "delivered", { method });
     res.json({ status: "success", data: { deliveredAt: event.at, method: event.method } });
+  }));
+
+  // ===== outside driver account: a long-lived page per driver =====
+  // The per-order link is single-use and gets forwarded; the account link is his own and
+  // only ever shows that one driver at that one venue.
+
+  const ACCOUNT_DAYS = 180;
+  const accountHits = new Map();
+  function accountThrottled(key) {
+    const now = Date.now();
+    const row = accountHits.get(key);
+    if (!row || now - row.start > 60000) { accountHits.set(key, { start: now, count: 1 }); return false; }
+    row.count += 1;
+    return row.count > 30;
+  }
+  const acctId = (driverKey) => "acct:" + String(driverKey);
+  app.use("/api/v1/driver-account", privacyHeaders);
+  app.get("/d/me/:token", privacyHeaders, (req, res) => {
+    res.sendFile(require("path").join(__dirname, "public", "driver-account.html"), { cacheControl: false });
+  });
+
+  async function findAccount(token) {
+    const [rid, encoded, secret, extra] = String(token || "").split("~");
+    if (extra !== undefined || !rid || !/^[A-Za-z0-9_.-]{1,80}$/.test(rid) || !/^[A-Za-z0-9_-]{1,160}$/.test(encoded || "") || !/^[A-Za-z0-9_-]{32}$/.test(secret || "")) return null;
+    const driverKey = Buffer.from(encoded, "base64url").toString("utf8");
+    const row = await db.getRow(rid, acctId(driverKey));
+    if (!row || !safeEqualHex(row.secretHash, sha256(secret))) return null;
+    if (row.state !== "active" || (row.expiresAt && Date.parse(row.expiresAt) <= Date.now())) return null;
+    return { rid, row, driverKey };
+  }
+
+  app.post("/api/v1/pos/driver/account-link", wrap(async (req, res) => {
+    const auth = await posVenue(req);
+    if (auth.error) return res.status(auth.error[0]).json({ message: auth.error[1] });
+    const body = req.body || {};
+    const driverKey = clean(body.driverKey, 120);
+    if (!/^o:(p|n):/.test(driverKey)) return res.status(400).json({ message: "لينك الحساب لمندوبين الشركات بس" });
+    const secret = crypto.randomBytes(24).toString("base64url");
+    const token = auth.rid + "~" + Buffer.from(driverKey).toString("base64url") + "~" + secret;
+    const previous = await db.getRow(auth.rid, acctId(driverKey));
+    const expiresAt = new Date(Date.now() + ACCOUNT_DAYS * 86400000).toISOString();
+    await db.putRow(auth.rid, {
+      id: acctId(driverKey), kind: "driveracct", ref: driverKey, state: "active",
+      payload: {
+        driverKey, driverName: clean(body.driverName, 120), driverPhone: clean(body.driverPhone, 40),
+        secretHash: sha256(secret), expiresAt, venueName: clean(auth.restaurant && auth.restaurant.name, 120),
+        snapshot: (previous && previous.snapshot) || null, createdAt: (previous && previous.createdAt) || new Date().toISOString(),
+      },
+    });
+    res.set("Cache-Control", "no-store");
+    res.json({ status: "success", data: { token, path: "/d/me/" + token, expiresAt } });
+  }));
+
+  app.get("/api/v1/driver-account/:token", wrap(async (req, res) => {
+    const got = await findAccount(req.params.token);
+    if (!got) return res.status(404).json({ message: "اللينك مش صالح، كلّم المطعم" });
+    const snap = got.row.snapshot || null;
+    res.json({ status: "success", data: { driver: { name: got.row.driverName, phone: got.row.driverPhone }, venue: { name: got.row.venueName || (snap && snap.venue) || "" }, account: snap, expiresAt: got.row.expiresAt } });
+  }));
+
+  app.post("/api/v1/driver-account/:token/settle", wrap(async (req, res) => {
+    const got = await findAccount(req.params.token);
+    if (!got) return res.status(404).json({ message: "اللينك مش صالح، كلّم المطعم" });
+    if (accountThrottled(got.driverKey)) return res.status(429).json({ message: "استنى شوية وجرب تاني" });
+    const amount = round2(req.body && req.body.amount);
+    const held = round2(got.row.snapshot && got.row.snapshot.held);
+    if (!(amount > 0)) return res.status(400).json({ message: "اكتب المبلغ اللي هتسلّمه" });
+    if (amount > held + 0.01) return res.status(400).json({ message: "المبلغ أكبر من الكاش اللي معاك (" + held.toFixed(2) + ")" });
+    const ev = { id: crypto.randomBytes(9).toString("hex"), type: "settle_request", orderId: "", driverId: "", driverName: got.row.driverName, driverKey: got.driverKey, outside: true, amount, at: new Date().toISOString() };
+    await db.addEvent(got.rid, ev);
+    res.json({ status: "success", data: { requested: amount, note: "الكاشير هيراجع الطلب ويأكده." } });
   }));
 
   // ================= driver app =================
