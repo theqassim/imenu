@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#4338CA">
+<title>حسابي — التوصيل</title>
+<style>
+  :root{
+    --primary:#4338CA; --primary-d:#3B31B2; --primary-l:#E0E7FF; --primary-soft:#EEF2FF;
+    --bg:#F3F4F6; --surface:#fff; --border:#E2E8F0; --text:#1E293B; --soft:#475569; --muted:#64748B;
+    --ok:#10B981; --ok-d:#059669; --ok-l:#D1FAE5; --ok-t:#047857;
+    --warn:#F59E0B; --warn-l:#FEF3C7; --warn-t:#B45309;
+    --bad:#EF4444; --bad-l:#FEE2E2; --bad-t:#B91C1C;
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+  body{min-height:100dvh;padding-bottom:24px}
+  .ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .hdr{background:linear-gradient(135deg,var(--primary),#5B4BEA);color:#fff;padding:18px 16px 20px;border-radius:0 0 22px 22px}
+  .hdr .row{display:flex;align-items:center;gap:10px}
+  .hdr h1{margin:0;font-size:19px;font-weight:800}
+  .hdr .sub{font-size:12px;color:#C7D2FE;margin-top:2px}
+  .hdr .pill{margin-inline-start:auto;background:rgba(255,255,255,.18);border-radius:99px;padding:6px 12px;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .hdr .pill .dot{width:7px;height:7px;border-radius:50%;background:#34D399;display:inline-block}
+  .wrap{padding:0 14px;max-width:520px;margin:0 auto}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-top:12px}
+  .hidden{display:none !important}
+  .center{text-align:center}
+  .muted{color:var(--muted)}
+  .sec{font-size:12px;font-weight:800;color:var(--muted);margin:6px 2px 4px}
+  .money{display:flex;align-items:flex-end;gap:8px;margin-top:2px}
+  .money b{font-size:30px;font-weight:800;letter-spacing:-.5px}
+  .money small{font-size:13px;font-weight:700;color:var(--muted);padding-bottom:5px}
+  .kv{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;color:var(--soft)}
+  .kv b{color:var(--text)}
+  .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--border);font-size:13px}
+  .row:last-child{border-bottom:0}
+  .row .num{font-weight:800;min-width:52px}
+  .row .mid{flex:1;min-width:0}
+  .row .mid small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+  .row .amt{font-weight:800;white-space:nowrap}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;margin-inline-start:6px}
+  .tag.done{background:var(--ok-l);color:var(--ok-t)}
+  .tag.open{background:var(--warn-l);color:var(--warn-t)}
+  .btn{width:100%;height:52px;border:0;border-radius:14px;font-family:inherit;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+  .btn.pri{background:var(--primary);color:#fff;margin-top:12px}
+  .btn.ok{background:var(--ok);color:#fff}
+  .btn:disabled{opacity:.55;cursor:default}
+  .err{background:var(--bad-l);border:1px solid #FECACA;color:var(--bad-t);border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:700;margin-top:10px}
+  .okmsg{background:var(--ok-l);border:1px solid #A7F3D0;color:var(--ok-t);border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:700;margin-top:10px}
+  .empty{padding:16px 4px;color:var(--muted);font-size:13px;text-align:center}
+  .mark{width:38px;height:38px;border-radius:12px;background:#ffffff26;display:grid;place-items:center;flex:none}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="row">
+    <div class="mark"><svg class="ic" style="width:20px;height:20px" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></div>
+    <div>
+      <h1 id="who">حسابي</h1>
+      <div class="sub" id="venue">—</div>
+    </div>
+    <div class="pill"><span class="dot"></span>لينك حسابي</div>
+  </div>
+</div>
+
+<div class="wrap" id="loading"><div class="card center muted">بنجيب حسابك…</div></div>
+
+<div class="wrap hidden" id="errorBox"><div class="err" id="errorText"></div></div>
+
+<div class="wrap hidden" id="main">
+  <div class="card">
+    <div class="sec" style="margin-top:0">الكاش اللي معاك</div>
+    <div class="money"><b id="held">0.00</b><small>ج.م</small></div>
+    <div class="kv"><span>مستحق ليك</span><b id="earned">0.00</b></div>
+    <div class="kv"><span>الصافي</span><b id="net">0.00</b></div>
+    <div class="kv"><span>طلبات في الطريق</span><b id="pending">0.00</b></div>
+    <div class="kv"><span>آخر تحديث من المطعم</span><b id="updated" style="font-weight:600;color:var(--muted)">—</b></div>
+    <button class="btn pri" id="settleBtn" disabled>
+      <svg class="ic" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M16 12h.01"/></svg>
+      سلّم الكاش للمطعم
+    </button>
+    <div class="err hidden" id="err2"></div>
+    <div class="okmsg hidden" id="ok2"></div>
+  </div>
+
+  <div class="card">
+    <div class="sec" style="margin-top:0">أوردراتي</div>
+    <div id="orders"><div class="empty">مفيش أوردرات</div></div>
+  </div>
+
+  <div class="card">
+    <div class="sec" style="margin-top:0">الفلوس اللي سلّمتها</div>
+    <div id="handovers"><div class="empty">مفيش تسليمات لسه</div></div>
+  </div>
+
+  <div class="muted center" style="font-size:11.5px;line-height:1.7;margin-top:10px">
+    اللينك ده بتاعك انت بس. الكاش بيتحسب من المطعم، وبيتأكد منه الكاشير لما تستلم منه الفلوس.
+  </div>
+</div>
+
+<script>
+(function () {
+  var token = decodeURIComponent(location.pathname.replace(/^\/d\/me\//, "").split("/")[0] || "");
+  var api = "/api/v1/driver-account/" + encodeURIComponent(token);
+  var state = { held: 0 };
+
+  function $(id) { return document.getElementById(id); }
+  function money(v) { return (Number(v) || 0).toFixed(2); }
+  function show(id) { $(id).classList.remove("hidden"); }
+  function hide(id) { $(id).classList.add("hidden"); }
+  function fail(msg) {
+    hide("loading"); hide("main"); hide("errorBox");
+    $("errorText").textContent = msg || "اللينك مش صالح";
+    show("errorBox");
+  }
+  function when(iso) {
+    var s = String(iso || "");
+    if (!s) return "";
+    var d = new Date(s.replace(" ", "T"));
+    if (isNaN(d.getTime())) return s;
+    return d.toLocaleString("en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  function renderOrders(list) {
+    var box = $("orders");
+    box.textContent = "";
+    if (!list || !list.length) { box.innerHTML = '<div class="empty">مفيش أوردرات</div>'; return; }
+    list.forEach(function (o) {
+      var row = document.createElement("div");
+      row.className = "row";
+      var num = document.createElement("span");
+      num.className = "num";
+      num.textContent = "#" + (o.orderNum || "");
+      var mid = document.createElement("span");
+      mid.className = "mid";
+      mid.textContent = when(o.createdAt);
+      var tag = document.createElement("span");
+      var done = String(o.status) === "completed";
+      tag.className = "tag " + (done ? "done" : "open");
+      tag.textContent = done ? "اتسلّم" : "شغال";
+      mid.appendChild(tag);
+      var amt = document.createElement("span");
+      amt.className = "amt";
+      amt.textContent = money(o.totalPrice);
+      row.appendChild(num); row.appendChild(mid); row.appendChild(amt);
+      box.appendChild(row);
+    });
+  }
+
+  function renderHandovers(list) {
+    var box = $("handovers");
+    box.textContent = "";
+    if (!list || !list.length) { box.innerHTML = '<div class="empty">مفيش تسليمات لسه</div>'; return; }
+    list.forEach(function (h) {
+      var row = document.createElement("div");
+      row.className = "row";
+      var mid = document.createElement("span");
+      mid.className = "mid";
+      mid.textContent = when(h.createdAt);
+      var by = document.createElement("small");
+      by.textContent = "استلمها: " + (h.by || "الكاشير");
+      mid.appendChild(by);
+      var amt = document.createElement("span");
+      amt.className = "amt";
+      amt.textContent = money(h.amount);
+      row.appendChild(mid); row.appendChild(amt);
+      box.appendChild(row);
+    });
+  }
+
+  function render(j) {
+    var d = j.data || {};
+    var acc = d.account || null;
+    if (d.driver && d.driver.name) $("who").textContent = d.driver.name;
+    $("venue").textContent = (d.venue && d.venue.name) || (acc && acc.venue) || "—";
+    hide("loading");
+    show("main");
+    if (!acc) {
+      $("held").textContent = money(0);
+      $("updated").textContent = "لسه المطعم مابعتش حسابك";
+      renderOrders([]); renderHandovers([]);
+      return;
+    }
+    state.held = Number(acc.held) || 0;
+    $("held").textContent = money(acc.held);
+    $("earned").textContent = money(acc.earned);
+    var net = Number(acc.net) || 0;
+    $("net").textContent = (net >= 0 ? "عليك " : "ليك ") + money(Math.abs(net));
+    $("pending").textContent = money(acc.pending);
+    $("updated").textContent = when(acc.updatedAt);
+    renderOrders(acc.orders);
+    renderHandovers(acc.handovers);
+    var due = Number(acc.amountDue) || 0;
+    state.amountDue = due;
+    state.direction = acc.direction === "out" ? "out" : "in";
+    $("settleBtn").disabled = !(due > 0);
+  }
+
+  function load() {
+    fetch(api, { headers: { Accept: "application/json" } })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) { var e = new Error(j.message || "اللينك مش صالح"); e.status = r.status; throw e; }
+          return j;
+        });
+      })
+      .then(render)
+      .catch(function (e) { fail(e.message); });
+  }
+
+  $("settleBtn").addEventListener("click", function () {
+    var b = $("settleBtn");
+    hide("err2"); hide("ok2");
+    b.disabled = true;
+    fetch(api + "/settle", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: state.amountDue }),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.message || "حصلت مشكلة، جرّب تاني");
+        return j;
+      });
+    }).then(function (j) {
+      $("ok2").textContent = "طلبك وصل للمطعم (" + money(j.data && j.data.requested) + " ج.م). الكاشير هيأكده.";
+      show("ok2");
+    }).catch(function (e) {
+      $("err2").textContent = e.message;
+      show("err2");
+      b.disabled = false;
+    });
+  });
+
+  if (!token) fail("اللينك مش صالح"); else load();
+})();
+</script>
+</body>
+</html>

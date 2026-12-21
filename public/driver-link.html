@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#4338CA">
+<title>أوردر توصيل</title>
+<style>
+  :root{
+    --primary:#4338CA; --primary-d:#3B31B2; --primary-l:#E0E7FF; --primary-soft:#EEF2FF;
+    --bg:#F3F4F6; --surface:#fff; --border:#E2E8F0; --text:#1E293B; --soft:#475569; --muted:#64748B; --faint:#94A3B8;
+    --ok:#10B981; --ok-d:#059669; --ok-l:#D1FAE5; --ok-t:#047857;
+    --warn:#F59E0B; --warn-l:#FEF3C7; --warn-t:#B45309;
+    --bad:#EF4444; --bad-l:#FEE2E2; --bad-t:#B91C1C;
+    --r:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
+  body{min-height:100dvh;padding-bottom:24px}
+  .hdr{background:linear-gradient(135deg,#4F46E5,#3730A3);color:#fff;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+  .hdr .row{display:flex;align-items:center;gap:10px}
+  .hdr img{width:40px;height:40px;border-radius:12px;background:#fff;padding:3px;object-fit:contain}
+  .linkMark{width:38px;height:38px;border-radius:12px;background:#ffffff26;display:grid;place-items:center;flex:none}
+  .hdr h1{margin:0;font-size:19px;font-weight:800}
+  .hdr .sub{font-size:12px;color:#C7D2FE;margin-top:2px}
+  .hdr .pill{margin-inline-start:auto;background:rgba(255,255,255,.18);border-radius:99px;padding:6px 12px;font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:99px;background:#34D399}
+  .wrap{padding:14px;display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px}
+  .sec{font-size:12px;font-weight:800;color:var(--muted);margin:6px 2px -2px}
+  .cust{font-size:16px;font-weight:800;margin:2px 0 3px}
+  .phone{font-size:13px;color:var(--soft);direction:ltr;display:inline-block}
+  .addr{font-size:13px;color:var(--soft);line-height:1.6;margin-top:6px}
+  .landmark{display:flex;gap:6px;align-items:flex-start;background:#FFFBEB;border:1px solid #FDE68A;color:var(--warn-t);border-radius:10px;padding:8px 10px;font-size:12.5px;margin-top:8px}
+  .items{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+  .item{display:flex;align-items:center;gap:8px;font-size:13.5px}
+  .q{min-width:26px;height:24px;border-radius:7px;background:#F1F5F9;color:var(--primary-d);font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .pr{margin-inline-start:auto;font-weight:700}
+  .kv{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;color:var(--soft)}
+  .kv b{color:var(--text)}
+  .kv.total{border-top:1px dashed var(--border);margin-top:6px;padding-top:10px;font-size:15px;font-weight:800;color:var(--text)}
+  .note{background:var(--primary-soft);border:1px solid #C7D2FE;color:#3730A3;border-radius:12px;padding:9px 11px;font-size:12.5px;font-weight:700;line-height:1.6}
+  .btn{width:100%;height:52px;border:0;border-radius:14px;font-family:inherit;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+  .btn.pri{background:linear-gradient(135deg,#4F46E5,#3730A3);color:#fff;box-shadow:0 8px 18px rgba(67,56,202,.28)}
+  .btn.ok{background:linear-gradient(135deg,#10B981,#059669);color:#fff;box-shadow:0 8px 18px rgba(16,185,129,.25)}
+  .btn.ghost{background:#fff;border:1px solid var(--border);color:var(--text)}
+  .btn[disabled]{background:var(--border);color:var(--faint);box-shadow:none}
+  .pick{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:8px}
+  .p{font-family:inherit;color:var(--text);border:1.5px solid var(--border);background:#fff;border-radius:14px;padding:12px;display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:700;cursor:pointer}
+  .p.on{border-color:var(--primary);background:var(--primary-soft);color:var(--primary-d);box-shadow:0 0 0 3px rgba(67,56,202,.09)}
+  .p .ico{width:34px;height:34px;border-radius:10px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;color:var(--primary-d)}
+  .p.on .ico{background:var(--primary-l)}
+  svg{display:block;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .ic{width:18px;height:18px}
+  .muted{color:var(--muted)}
+  .center{text-align:center}
+  .big{font-size:30px;font-weight:800;letter-spacing:-.5px}
+  .big small{font-size:14px;font-weight:700;color:var(--muted)}
+  .done{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 16px;text-align:center}
+  .tick{width:74px;height:74px;border-radius:99px;background:var(--ok-l);color:var(--ok-t);display:flex;align-items:center;justify-content:center}
+  .hidden{display:none !important}
+  .err{background:var(--bad-l);border:1px solid #FECACA;color:var(--bad-t);border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:700}
+  .status{font-size:12.5px;font-weight:700;color:var(--warn-t);background:var(--warn-l);border-radius:10px;padding:8px 11px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="row">
+    <div class="linkMark" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"/></svg></div>
+    <div>
+      <h1 id="venue">أوردر توصيل</h1>
+      <div class="sub" id="orderNo">—</div>
+    </div>
+    <div class="pill"><span class="dot"></span>لينك الأوردر</div>
+  </div>
+</div>
+
+<div class="wrap" id="loading">
+  <div class="card center muted" style="padding:26px">بنجيب بيانات الأوردر…</div>
+</div>
+
+<div class="wrap hidden" id="errorBox">
+  <div class="err" id="errorText"></div>
+</div>
+
+<div class="wrap hidden" id="doneBox">
+  <div class="card done">
+    <div class="tick">
+      <svg viewBox="0 0 24 24" style="width:34px;height:34px"><path d="M20 6 9 17l-5-5"/></svg>
+    </div>
+    <div style="font-size:17px;font-weight:800">تم التوصيل</div>
+    <div class="muted" style="font-size:13px" id="doneSub">تم تسجيل التوصيل، والمطعم هيستلمه على الكاشير.</div>
+  </div>
+</div>
+
+<div class="wrap hidden" id="main">
+  <div class="card">
+    <div class="sec" style="margin-top:0">العميل</div>
+    <div class="cust" id="cName">—</div>
+    <a class="phone" id="cPhone" href="#">—</a>
+    <div class="addr" id="cAddr"></div>
+    <div class="landmark hidden" id="cLandmark">
+      <svg class="ic" style="width:14px;height:14px;flex:none;margin-top:1px" viewBox="0 0 24 24"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+      <span id="cLandmarkText"></span>
+    </div>
+    <a class="btn ghost" id="callBtn" href="#" style="margin-top:12px;text-decoration:none">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M6 3h3l2 5-2.5 1.5a12 12 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4 5.2 2 2 0 0 1 6 3z"/></svg>
+      اتصل بالعميل
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="sec" style="margin-top:0">الأوردر</div>
+    <div class="items" id="items"></div>
+    <div style="margin-top:8px">
+      <div class="kv total"><span>المطلوب تحصيله من العميل</span><span id="total"></span></div>
+    </div>
+    <div class="note hidden" id="noteBox" style="margin-top:10px"></div>
+    <div class="status hidden" id="acceptedNote">استلمت الأوردر. بعد التسليم اختار طريقة الدفع.</div>
+  </div>
+
+  <div class="card hidden" id="payCard">
+    <div class="sec" style="margin-top:0">العميل حاسب إزاي؟</div>
+    <div class="hidden" id="feeBox" style="margin-bottom:10px">
+      <div style="font-size:12.5px;font-weight:700;color:var(--soft);margin-bottom:6px">رسوم التوصيل (<span id="feeVal"></span>) جوه التحويل ولا كاش؟</div>
+      <div class="pick">
+        <button type="button" class="p" data-fee="0">جوه التحويل</button>
+        <button type="button" class="p" data-fee="1">كاش في إيدي</button>
+      </div>
+    </div>
+    <div class="pick" id="methods">
+      <button type="button" class="p" aria-pressed="false" data-m="cash"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg></span>كاش</button>
+      <button type="button" class="p" aria-pressed="false" data-m="visa"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>فيزا</button>
+      <button type="button" class="p" aria-pressed="false" data-m="instapay"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg></span>إنستا باي</button>
+      <button type="button" class="p" aria-pressed="false" data-m="wallet"><span class="ico"><svg class="ic" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M16 12h.01"/></svg></span>محفظة</button>
+    </div>
+  </div>
+
+  <div class="wrap hidden" id="errBox2" style="padding:0"><div class="err" id="err2"></div></div>
+
+  <button class="btn pri" id="acceptBtn">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M14 6l6 6-6 6"/></svg>
+    استلمت الطلب
+  </button>
+  <button class="btn ok hidden" id="deliverBtn" disabled>
+    <svg class="ic" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+    تم التوصيل
+  </button>
+  <div class="muted center" style="font-size:11.5px;line-height:1.7">
+    اللينك ده للأوردر ده بس، وبيقفل لوحده بعد التوصيل أو بعد انتهاء مدته.
+  </div>
+</div>
+
+<script>
+(function () {
+  var token = decodeURIComponent(location.pathname.replace(/^\/d\//, "").split("/")[0] || "");
+  var api = "/api/v1/driver-link/" + encodeURIComponent(token);
+  var method = "";
+  var feeInCash = null;
+  var state = { order: null };
+
+  function $(id) { return document.getElementById(id); }
+  function money(v) {
+    v = Number(v) || 0;
+    return v.toFixed(2) + " ج.م";
+  }
+  function show(id) { $(id).classList.remove("hidden"); }
+  function hide(id) { $(id).classList.add("hidden"); }
+  function fail(msg) {
+    hide("loading"); hide("main");
+    hide("doneBox");
+    $("cName").textContent = $("cPhone").textContent = $("cAddr").textContent = $("cLandmarkText").textContent = $("items").textContent = $("noteBox").textContent = "";
+    $("cPhone").removeAttribute("href"); $("callBtn").removeAttribute("href");
+    state.order = null;
+    $("errorText").textContent = msg || "اللينك مش صالح";
+    show("errorBox");
+  }
+  function post(path, body) {
+    return fetch(api + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var error = new Error(j.message || "حصلت مشكلة، جرّب تاني"); error.status = r.status; throw error; }
+        return j;
+      });
+    });
+  }
+
+  function render(order, venue) {
+    state.order = order;
+    if (venue && venue.name) $("venue").textContent = venue.name;
+    $("orderNo").textContent = "أوردر #" + (order.orderNum || "");
+    $("cName").textContent = order.customerName || "—";
+    if (order.customerPhone) {
+      $("cPhone").textContent = order.customerPhone;
+      $("cPhone").href = "tel:" + order.customerPhone;
+      $("callBtn").href = "tel:" + order.customerPhone;
+    } else {
+      $("cPhone").textContent = "";
+      $("callBtn").classList.add("hidden");
+    }
+    $("cAddr").textContent = order.customerAddress || "";
+    if (order.landmark) {
+      $("cLandmarkText").textContent = "أقرب علامة: " + order.landmark;
+      show("cLandmark");
+    }
+    var box = $("items");
+    box.innerHTML = "";
+    (order.items || []).forEach(function (it) {
+      var row = document.createElement("div");
+      row.className = "item";
+      var q = document.createElement("span");
+      q.className = "q";
+      q.textContent = it.qty || 1;
+      var name = document.createElement("span");
+      name.textContent = it.name || "";
+      var price = document.createElement("span");
+      price.className = "pr";
+      price.textContent = money(it.price);
+      row.appendChild(q); row.appendChild(name); row.appendChild(price);
+      box.appendChild(row);
+    });
+    $("total").textContent = money(order.due != null ? order.due : order.totalPrice);
+    if (Number(order.deliveryFee) > 0) { $("feeVal").textContent = money(order.deliveryFee); }
+    if (order.orderNote) { $("noteBox").textContent = "ملاحظة العميل: " + order.orderNote; show("noteBox"); }
+
+    hide("loading");
+    if (order.state === "delivered") {
+      show("doneBox");
+      $("doneSub").textContent = "الأوردر " + (order.orderNum ? "#" + order.orderNum : "") + " اتسجل في المطعم.";
+      return;
+    }
+    show("main");
+    if (order.acceptedAt) {
+      hide("acceptBtn");
+      show("deliverBtn");
+      show("acceptedNote");
+      show("payCard");
+    }
+  }
+
+  function load() {
+    fetch(api, { headers: { Accept: "application/json" } })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error(j.message || "اللينك مش صالح");
+          return j;
+        });
+      })
+      .then(function (j) {
+        render(j.data.order, j.data.venue || {});
+        var remaining = Date.parse(j.data.expiresAt) - Date.now();
+        if (remaining > 0) setTimeout(function () { if (state.order) fail("مدة اللينك انتهت، كلّم المطعم"); }, remaining);
+      })
+      .catch(function (e) { fail(e.message); });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("#methods .p"), function (el) {
+    el.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("#methods .p"), function (x) { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+      el.classList.add("on");
+      el.setAttribute("aria-pressed", "true");
+      method = el.getAttribute("data-m");
+      var needsFee = (method === "instapay" || method === "wallet") && Number(state.order && state.order.deliveryFee) > 0;
+      if (needsFee) { show("feeBox"); } else { hide("feeBox"); feeInCash = null; }
+      $("deliverBtn").disabled = needsFee && feeInCash === null;
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("#feeBox .p"), function (el) {
+    el.addEventListener("click", function () {
+      Array.prototype.forEach.call(document.querySelectorAll("#feeBox .p"), function (x) { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+      el.classList.add("on");
+      el.setAttribute("aria-pressed", "true");
+      feeInCash = el.getAttribute("data-fee") === "1" ? 1 : 0;
+      $("deliverBtn").disabled = false;
+    });
+  });
+
+  $("acceptBtn").addEventListener("click", function () {
+    var b = $("acceptBtn");
+    b.disabled = true;
+    hide("errBox2");
+    post("/accept").then(function () {
+      state.order.acceptedAt = new Date().toISOString();
+      hide("acceptBtn");
+      show("deliverBtn");
+      show("acceptedNote");
+      show("payCard");
+    }).catch(function (e) {
+      if (e.status === 404 || e.status === 410) { fail(e.message); return; }
+      $("err2").textContent = e.message;
+      show("errBox2");
+    }).then(function () { b.disabled = false; });
+  });
+
+  $("deliverBtn").addEventListener("click", function () {
+    var b = $("deliverBtn");
+    b.disabled = true;
+    hide("errBox2");
+    post("/delivered", { method: method, feeInCash: feeInCash }).then(function () {
+      fail();
+      hide("errorBox");
+      show("doneBox");
+    }).catch(function (e) {
+      if (e.status === 404 || e.status === 410) { fail(e.message); return; }
+      $("err2").textContent = e.message;
+      show("errBox2");
+    }).then(function () { b.disabled = false; });
+  });
+
+  if (!token) fail("اللينك مش صالح"); else load();
+})();
+</script>
+</body>
+</html>
