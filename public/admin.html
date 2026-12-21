@@ -3121,6 +3121,36 @@
               </div>
             </div>
 
+            <div class="form-group">
+              <div id="driver-links-card" style="background: var(--bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 15px;">
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+                  <i class="fas fa-motorcycle" style="font-size: 22px; color: var(--primary)"></i>
+                  <div style="flex:1">
+                    <b>لينكات المندوبين</b>
+                    <div style="color: var(--secondary); font-size: 13px; margin-top: 3px">
+                      المندوب يفتح لينكه من موبايله ويشوف أوردراته والكاش اللي معاه. شغالة لوحدها: مش لازم الزبون يطلب من المنيو، ومفيش أي حاجة منها بتظهر للزبون في المنيو.
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="button" id="dl-mode-off" class="btn" onclick="dlSetEnabled(false)" style="flex:1; min-width:150px;">
+                    <i class="fas fa-power-off"></i> متوقفة
+                  </button>
+                  <button type="button" id="dl-mode-on" class="btn" onclick="dlSetEnabled(true)" style="flex:1; min-width:150px;">
+                    <i class="fas fa-link"></i> شغّالة
+                  </button>
+                </div>
+                <div id="dl-status-line" style="margin-top:12px; font-size:13px; color: var(--secondary)"></div>
+                <div id="dl-key-box" style="margin-top:14px; padding-top:14px; border-top:1px dashed var(--border-color);">
+                  <div style="font-size:13px; margin-bottom:8px;">
+                    <b>ربط سيستم الكاشير الأوفلاين:</b> اعمل مفتاح الربط هنا، وبعدين ادخل الـ slug والمفتاح في إعدادات السيستم الأوفلاين (لينكات المندوبين).
+                  </div>
+                  <div style="font-size:13px; margin-bottom:8px;">الـ slug: <b id="dl-slug" dir="ltr">-</b> &nbsp; المفتاح الحالي: <b id="dl-key-hint" dir="ltr">لسه ماتعملش</b></div>
+                  <button type="button" class="btn" onclick="dlGenerateKey()"><i class="fas fa-key"></i> <span id="dl-key-btn-txt">إنشاء مفتاح ربط</span></button>
+                </div>
+              </div>
+            </div>
+
             <div class="form-group" id="tr-card-wrap">
               <div id="tr-card" style="background: var(--bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 15px;">
                 <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
@@ -3965,6 +3995,7 @@
 
             document.getElementById("set-orderMode").value = "view_only";
             liveLoad().then(() => trLoad()).catch(() => {});
+            dlLoad().catch(() => {});
             renderSocialLinksEditor(data.restaurant.socialLinks || {});
             initReservationUI(data);
             document.getElementById("set-taxRate").value = data.restaurant.taxRate || 0;
@@ -4863,6 +4894,82 @@ const allViews = ["categories", "products", "recipes", "bulk", "orders", "histor
         }
       }
 
+
+      // ===== Driver links settings (independent of customer ordering) =====
+      async function dlLoad() {
+        try {
+          const r = await fetch("/api/v1/driver-links/settings", { headers: { Authorization: `Bearer ${token}` } });
+          if (!r.ok) throw new Error("x");
+          window.__dl = (await r.json()).data;
+          dlRenderState();
+        } catch (e) {
+          const l = document.getElementById("dl-status-line");
+          if (l) l.textContent = "تعذر تحميل إعدادات لينكات المندوبين";
+        }
+      }
+      function dlRenderState() {
+        const d = window.__dl || {};
+        const on = d.enabled === true;
+        const setBtn = (id, active) => {
+          const b = document.getElementById(id);
+          if (!b) return;
+          b.style.background = active ? "var(--primary)" : "transparent";
+          b.style.color = active ? "#fff" : "var(--primary)";
+          b.style.border = "1px solid var(--primary)";
+        };
+        setBtn("dl-mode-off", !on);
+        setBtn("dl-mode-on", on);
+        const slugEl = document.getElementById("dl-slug");
+        if (slugEl) slugEl.textContent = d.slug || "-";
+        const hintEl = document.getElementById("dl-key-hint");
+        if (hintEl) hintEl.textContent = d.hasKey ? "••••" + d.keyHint : "لسه ماتعملش";
+        const btnTxt = document.getElementById("dl-key-btn-txt");
+        if (btnTxt) btnTxt.textContent = d.hasKey ? "إنشاء مفتاح جديد (القديم هيتوقف)" : "إنشاء مفتاح ربط";
+        const l = document.getElementById("dl-status-line");
+        if (!l) return;
+        if (!on) l.textContent = "لينكات المندوبين متوقفة. مفيش مندوب يقدر يفتح لينك، والمنيو للزبون زي ما هو بالظبط.";
+        else if (!d.hasKey) l.textContent = "اتفعّلت، بس لازم مفتاح ربط وتدخله في السيستم الأوفلاين عشان اللينكات تتولد.";
+        else l.textContent = "شغّالة. اللينك بيتولد من الكاشير وقت ما الأوردر يتسلم للمندوب.";
+      }
+      async function dlSetEnabled(enabled) {
+        try {
+          const r = await fetch("/api/v1/driver-links/settings", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ enabled }),
+          });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.message || "حصل خطأ");
+          await dlLoad();
+          Swal.fire({ toast: true, icon: "success", title: enabled ? "لينكات المندوبين اتفتحت" : "لينكات المندوبين اتقفلت", position: "top-end", showConfirmButton: false, timer: 2000 });
+        } catch (e) {
+          Swal.fire({ icon: "error", title: "حصل خطأ", text: e.message });
+        }
+      }
+      async function dlGenerateKey() {
+        const had = window.__dl && window.__dl.hasKey;
+        if (had) {
+          const c = await Swal.fire({ icon: "warning", title: "إنشاء مفتاح جديد؟", text: "المفتاح القديم هيتوقف. ولو المكان بيستقبل طلبات العملاء على المنيو، هتحتاج تحدّث نفس المفتاح في الطلبات الأونلاين كمان.", showCancelButton: true, confirmButtonText: "أيوه، اعمل مفتاح جديد", cancelButtonText: "إلغاء" });
+          if (!c.isConfirmed) return;
+        }
+        try {
+          const r = await fetch("/api/v1/driver-links/key", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.message || "حصل خطأ");
+          const k = d.data;
+          await Swal.fire({
+            icon: "success",
+            title: "مفتاح ربط لينكات المندوبين",
+            html: `<div style="text-align:right;font-size:14px">انسخ البيانات دي وادخلها في السيستم الأوفلاين في «لينكات المندوبين». المفتاح بيتعرض مرة واحدة بس.</div>
+                   <div style="margin-top:10px;text-align:left" dir="ltr"><b>Slug:</b> <code>${k.slug}</code></div>
+                   <div style="margin-top:6px;text-align:left" dir="ltr"><b>Key:</b> <code style="user-select:all;word-break:break-all">${k.key}</code></div>`,
+            confirmButtonText: "نسخت المفتاح",
+          });
+          await dlLoad();
+        } catch (e) {
+          Swal.fire({ icon: "error", title: "حصل خطأ", text: e.message });
+        }
+      }
 
       // ===== Timed reservations settings =====
       const TR_DEFAULTS = { timezone: "Africa/Cairo", enabled: false, holdBeforeMin: 15, holdAfterMin: 90, minLeadMin: 30, maxDaysAhead: 60, expireMin: 0 };

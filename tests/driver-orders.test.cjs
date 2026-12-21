@@ -12,23 +12,25 @@ const { memoryBackend } = require("../driver-orders-db");
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 
 const VENUES = {
-  "venue-a": { _id: "rA", slug: "venue-a", name: "مطعم أ" },
-  "venue-b": { _id: "rB", slug: "venue-b", name: "مطعم ب" },
+  "venue-a": { _id: "rA", slug: "venue-a", name: "مطعم أ", customUI: { driverLinks: { enabled: true } } },
+  "venue-b": { _id: "rB", slug: "venue-b", name: "مطعم ب", customUI: { driverLinks: { enabled: true } } },
 };
 const KEYS = { rA: "imk_key_a", rB: "imk_key_b" };
 
-function makeServer() {
+function makeServer(opts = {}) {
   const app = express();
   app.use(express.json());
   const db = memoryBackend();
+  const keys = opts.keys || KEYS;
+  const venues = opts.venues || VENUES;
   const posDb = {
     async getKey(rid) {
-      return KEYS[rid] ? { key_hash: sha256(KEYS[rid]), key_hint: "…" } : null;
+      return keys[rid] ? { key_hash: sha256(keys[rid]), key_hint: "…" } : null;
     },
   };
   createDriverOrders({
     app, db, posDb,
-    resolveRestaurant: async (slug) => VENUES[slug] || null,
+    resolveRestaurant: async (slug) => venues[slug] || null,
     log: { error() {}, log() {} },
     jwtSecret: "test-secret-test-secret-test-secret",
   });
@@ -373,4 +375,24 @@ test("company driver account link: long-lived page, his own snapshot only, settl
   const again = await mint("rA", "o:p:0155");
   assert.strictEqual((await call(base, "GET", "/api/v1/driver-account/" + encodeURIComponent(token))).status, 404);
   assert.strictEqual((await call(base, "GET", "/api/v1/driver-account/" + encodeURIComponent(again.json.data.token))).status, 200);
+});
+
+
+test("driver links are their own switch: a venue can use them with customer ordering off, and they stay off by default", async (t) => {
+  const { app } = makeServer();
+  const srv = await listen(app);
+  t.after(() => srv.close());
+  const base = "http://127.0.0.1:" + srv.address().port;
+  // the test venues have driver links on and customer ordering off
+  let r = await call(base, "POST", "/api/v1/pos/driver/link", { headers: posHeaders("rA"), body: { orderId: "rA:9", driverName: "مندوب", order: { id: "rA:9", totalPrice: 100 } } });
+  assert.strictEqual(r.status, 200, "works with the menu ordering off");
+  const venue = { _id: "rC", slug: "venue-c", name: "مطعم ج" };
+  const off = makeServer({ venues: { "venue-c": venue }, keys: { rC: "imk_key_c" } });
+  const srv2 = await listen(off.app);
+  t.after(() => srv2.close());
+  const base2 = "http://127.0.0.1:" + srv2.address().port;
+  const h = { "x-imenu-slug": "venue-c", "x-imenu-key": "imk_key_c" };
+  r = await call(base2, "POST", "/api/v1/pos/driver/link", { headers: h, body: { orderId: "rC:1", driverName: "مندوب", order: { id: "rC:1", totalPrice: 100 } } });
+  assert.strictEqual(r.status, 403, "off by default even with the right key");
+  assert.match(r.json.message, /مش مفعّلة/);
 });

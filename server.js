@@ -427,6 +427,7 @@ let sharedPgPool = null;
         app,
         db: driverDb,
         posDb: db,
+        store,
         resolveRestaurant: (slug) => store.getRestaurantBySlug(slug),
         log: console,
       });
@@ -1323,6 +1324,12 @@ app.get("/api/v1/restaurants/:slug", async (req, res) => {
       return Object.assign({}, p, { sizes: Array.isArray(sizes) ? sizes : p.sizes, soldOut: soldOutSet.has(String(p._id)) || allSold });
     });
 
+    // The customer menu never sees the venue's own switches: driver links are the venue's business.
+    if (restaurant.customUI && typeof restaurant.customUI === "object") {
+      const pubUI = Object.assign({}, restaurant.customUI);
+      delete pubUI.driverLinks;
+      restaurant.customUI = pubUI;
+    }
     ["accountingSettings","qrImage","qrName","printOrderNumber","hasStock","createdAt","businessType","isActive","reservationSettings"].forEach((k) => { delete restaurant[k]; });
     res.status(200).json({ status: "success", data: { restaurant, menu, categories: categories || [], warning } });
   } catch (err) {

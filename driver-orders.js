@@ -37,11 +37,12 @@ const safeEqualHex = (a, b) => {
     return false;
   }
 };
+const generateKey = () => "imk_" + crypto.randomBytes(24).toString("base64url");
 const clean = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const pinHash = (pin, salt) => crypto.createHash("sha256").update(String(salt) + ":" + String(pin)).digest("hex");
 
-function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, jwtSecret = process.env.JWT_SECRET }) {
+function createDriverOrders({ app, db, posDb, store = null, resolveRestaurant, log = console, jwtSecret = process.env.JWT_SECRET }) {
   let schemaReady = null;
   const ensureSchema = async () => {
     if (!schemaReady) {
@@ -69,6 +70,9 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
   }
   function clearTries(key) { attempts.delete(key); }
 
+  // Driver links have their own pairing switch: not tied to customer online ordering.
+  const driverLinksOn = (restaurant) => !!(restaurant && restaurant.customUI && restaurant.customUI.driverLinks && restaurant.customUI.driverLinks.enabled === true);
+
   // ---- POS auth: the venue's own live-orders key ----
   async function posVenue(req) {
     const slug = clean(req.headers["x-imenu-slug"], 80).toLowerCase();
@@ -79,6 +83,7 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
     const rid = String(restaurant._id);
     const keyRow = await posDb.getKey(rid);
     if (!keyRow || !safeEqualHex(keyRow.key_hash, sha256(key))) return { error: [401, "المفتاح غلط"] };
+    if (!driverLinksOn(restaurant)) return { error: [403, "لينكات المندوبين مش مفعّلة للمكان ده"] };
     return { rid, restaurant };
   }
 
@@ -97,6 +102,7 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
     const restaurant = await resolveRestaurant(decoded.slug);
     if (!restaurant) return { error: [401, "المكان غير معروف" ] };
     const rid = String(restaurant._id);
+    if (!driverLinksOn(restaurant)) return { error: [403, "لينكات المندوبين مش مفعّلة للمكان ده"] };
     const driver = await db.getDriver(rid, decoded.driverId);
     if (!driver) return { error: [401, "حساب المندوب مش متاح" ] };
     return { rid, restaurant, driver, driverId: String(decoded.driverId) };
@@ -111,6 +117,43 @@ function createDriverOrders({ app, db, posDb, resolveRestaurant, log = console, 
       res.status(503).json({ message: "الخدمة مش متاحة دلوقتي" });
     }
   };
+
+  // ===== driver-link settings (owner/admin on the site; independent of menu ordering) =====
+  async function ownerRestaurant(req) {
+    if (!store) return null;
+    if (req.user && req.user.role === "owner") return store.getRestaurantByOwner(req.user.id);
+    if (req.user && req.user.restaurant) return store.getRestaurantById(req.user.restaurant);
+    return null;
+  }
+  app.get("/api/v1/driver-links/settings", wrap(async (req, res) => {
+    const restaurant = await ownerRestaurant(req);
+    if (!restaurant) return res.status(404).json({ message: "لا يوجد مكان مرتبط بحسابك" });
+    const rid = String(restaurant._id);
+    const keyRow = await posDb.getKey(rid);
+    res.json({ status: "success", data: {
+      enabled: driverLinksOn(restaurant), slug: restaurant.slug || "", hasKey: !!keyRow, keyHint: keyRow ? keyRow.key_hint : null,
+      onlineMenuEnabled: !!(restaurant.customUI && restaurant.customUI.liveOrders && restaurant.customUI.liveOrders.enabled === true),
+    } });
+  }));
+  app.patch("/api/v1/driver-links/settings", wrap(async (req, res) => {
+    const restaurant = await ownerRestaurant(req);
+    if (!restaurant) return res.status(404).json({ message: "لا يوجد مكان مرتبط بحسابك" });
+    if (!["owner", "admin"].includes(req.user && req.user.role)) return res.status(403).json({ message: "ليس لديك صلاحية" });
+    const enabled = req.body && req.body.enabled === true;
+    const customUI = { ...(restaurant.customUI && typeof restaurant.customUI === "object" ? restaurant.customUI : {}), driverLinks: { enabled } };
+    if (!store || !store.updateRestaurantCustomUI) return res.status(503).json({ message: "مش متاح دلوقتي" });
+    await store.updateRestaurantCustomUI(restaurant._id, customUI);
+    res.json({ status: "success", data: { enabled } });
+  }));
+  app.post("/api/v1/driver-links/key", wrap(async (req, res) => {
+    const restaurant = await ownerRestaurant(req);
+    if (!restaurant) return res.status(404).json({ message: "لا يوجد مكان مرتبط بحسابك" });
+    if (!["owner", "admin"].includes(req.user && req.user.role)) return res.status(403).json({ message: "ليس لديك صلاحية" });
+    const rid = String(restaurant._id);
+    const key = generateKey();
+    await posDb.setKey(rid, sha256(key), key.slice(-4));
+    res.json({ status: "success", data: { slug: restaurant.slug || "", key, keyHint: key.slice(-4) } });
+  }));
 
   // ================= cashier side =================
 
