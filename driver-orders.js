@@ -42,7 +42,7 @@ const clean = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u00
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const pinHash = (pin, salt) => crypto.createHash("sha256").update(String(salt) + ":" + String(pin)).digest("hex");
 
-function createDriverOrders({ app, db, posDb, store = null, resolveRestaurant, log = console, jwtSecret = process.env.JWT_SECRET }) {
+function createDriverOrders({ app, db, posDb, store = null, resolveRestaurant, log = console, jwtSecret = process.env.JWT_SECRET, protect = null }) {
   let schemaReady = null;
   const ensureSchema = async () => {
     if (!schemaReady) {
@@ -125,7 +125,16 @@ function createDriverOrders({ app, db, posDb, store = null, resolveRestaurant, l
     if (req.user && req.user.restaurant) return store.getRestaurantById(req.user.restaurant);
     return null;
   }
-  app.get("/api/v1/driver-links/settings", wrap(async (req, res) => {
+  // The owner dashboard calls these with his own login; without a parsed user the answer is a plain 401.
+  const ownerOnly = (roles) => [
+    ...(protect ? [protect] : []),
+    (req, res, next) => {
+      if (!req.user) return res.status(401).json({ message: "لازم تسجل دخول الأول" });
+      if (!roles.includes(req.user.role)) return res.status(403).json({ message: "ليس لديك صلاحية" });
+      next();
+    },
+  ];
+  app.get("/api/v1/driver-links/settings", ...ownerOnly(["owner", "admin"]), wrap(async (req, res) => {
     const restaurant = await ownerRestaurant(req);
     if (!restaurant) return res.status(404).json({ message: "لا يوجد مكان مرتبط بحسابك" });
     const rid = String(restaurant._id);
@@ -135,7 +144,7 @@ function createDriverOrders({ app, db, posDb, store = null, resolveRestaurant, l
       onlineMenuEnabled: !!(restaurant.customUI && restaurant.customUI.liveOrders && restaurant.customUI.liveOrders.enabled === true),
     } });
   }));
-  app.patch("/api/v1/driver-links/settings", wrap(async (req, res) => {
+  app.patch("/api/v1/driver-links/settings", ...ownerOnly(["owner", "admin"]), wrap(async (req, res) => {
     const restaurant = await ownerRestaurant(req);
     if (!restaurant) return res.status(404).json({ message: "لا يوجد مكان مرتبط بحسابك" });
     if (!["owner", "admin"].includes(req.user && req.user.role)) return res.status(403).json({ message: "ليس لديك صلاحية" });
@@ -145,7 +154,7 @@ function createDriverOrders({ app, db, posDb, store = null, resolveRestaurant, l
     await store.updateRestaurantCustomUI(restaurant._id, customUI);
     res.json({ status: "success", data: { enabled } });
   }));
-  app.post("/api/v1/driver-links/key", wrap(async (req, res) => {
+  app.post("/api/v1/driver-links/key", ...ownerOnly(["owner", "admin"]), wrap(async (req, res) => {
     const restaurant = await ownerRestaurant(req);
     if (!restaurant) return res.status(404).json({ message: "لا يوجد مكان مرتبط بحسابك" });
     if (!["owner", "admin"].includes(req.user && req.user.role)) return res.status(403).json({ message: "ليس لديك صلاحية" });

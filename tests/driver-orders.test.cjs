@@ -28,8 +28,18 @@ function makeServer(opts = {}) {
       return keys[rid] ? { key_hash: sha256(keys[rid]), key_hint: "…" } : null;
     },
   };
+  const store = {
+    async getRestaurantByOwner() { return venues["venue-a"]; },
+    async getRestaurantById(id) { return Object.values(venues).find((v) => v._id === String(id)) || null; },
+    async updateRestaurantCustomUI() {},
+  };
+  const protect = (req, res, next) => {
+    const h = String(req.headers.authorization || "");
+    req.user = h === "Bearer owner-token" ? { id: "u1", role: "owner" } : null;
+    next();
+  };
   createDriverOrders({
-    app, db, posDb,
+    app, db, posDb, store, protect,
     resolveRestaurant: async (slug) => venues[slug] || null,
     log: { error() {}, log() {} },
     jwtSecret: "test-secret-test-secret-test-secret",
@@ -395,4 +405,19 @@ test("driver links are their own switch: a venue can use them with customer orde
   r = await call(base2, "POST", "/api/v1/pos/driver/link", { headers: h, body: { orderId: "rC:1", driverName: "مندوب", order: { id: "rC:1", totalPrice: 100 } } });
   assert.strictEqual(r.status, 403, "off by default even with the right key");
   assert.match(r.json.message, /مش مفعّلة/);
+});
+
+test("driver-link settings are the owner's, behind his own login", async (t) => {
+  const { app } = makeServer();
+  const srv = await listen(app);
+  const base = "http://127.0.0.1:" + srv.address().port;
+  t.after(() => srv.close());
+
+  const anon = await call(base, "GET", "/api/v1/driver-links/settings");
+  assert.strictEqual(anon.status, 401, "no login, no settings");
+
+  const owner = await call(base, "GET", "/api/v1/driver-links/settings", { headers: { authorization: "Bearer owner-token" } });
+  assert.strictEqual(owner.status, 200);
+  assert.strictEqual(owner.json.data.enabled, true);
+  assert.strictEqual(owner.json.data.slug, "venue-a");
 });

@@ -428,6 +428,7 @@ let sharedPgPool = null;
         db: driverDb,
         posDb: db,
         store,
+        protect,
         resolveRestaurant: (slug) => store.getRestaurantBySlug(slug),
         log: console,
       });
