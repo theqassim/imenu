@@ -421,3 +421,18 @@ test("driver-link settings are the owner's, behind his own login", async (t) => 
   assert.strictEqual(owner.json.data.enabled, true);
   assert.strictEqual(owner.json.data.slug, "venue-a");
 });
+
+test("a driver cannot pair into a venue whose driver links are off", async (t) => {
+  const offVenue = { _id: "rC", slug: "venue-off", name: "مطعم مقفول", customUI: {} };
+  const { app } = makeServer({ venues: { "venue-off": offVenue } });
+  const srv = await listen(app);
+  const base = "http://127.0.0.1:" + srv.address().port;
+  t.after(() => srv.close());
+
+  const roster = await call(base, "GET", "/api/v1/driver-app/roster?slug=venue-off");
+  assert.strictEqual(roster.status, 403);
+  assert.match(roster.json.message, /متقفلتش/);
+
+  const login = await call(base, "POST", "/api/v1/driver-app/login", { body: { slug: "venue-off", driverId: "1", pin: "1234" } });
+  assert.strictEqual(login.status, 403);
+});

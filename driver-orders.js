@@ -437,6 +437,7 @@ function createDriverOrders({ app, db, posDb, store = null, resolveRestaurant, l
     if (!slug || !driverId || !pin) return res.status(400).json({ message: "اكتب كود المكان واختار اسمك واكتب الكود" });
     const restaurant = await resolveRestaurant(slug);
     if (!restaurant) return res.status(401).json({ message: "كود المكان غلط" });
+    if (!driverLinksOn(restaurant)) return res.status(403).json({ message: "لينكات المندوبين لسه متقفلتش للمكان ده" });
     const rid = String(restaurant._id);
     if (tooManyTries(rid + ":" + driverId)) return res.status(429).json({ message: "محاولات كتير، استنى شوية وجرب تاني" });
     const driver = await db.getDriver(rid, driverId);
@@ -467,6 +468,8 @@ function createDriverOrders({ app, db, posDb, store = null, resolveRestaurant, l
     if (!slug) return res.status(400).json({ message: "كود المكان مطلوب" });
     const restaurant = await resolveRestaurant(slug);
     if (!restaurant) return res.status(401).json({ message: "كود المكان غلط" });
+    // A driver cannot pair into a venue whose driver links are still off; he would just see an empty app.
+    if (!driverLinksOn(restaurant)) return res.status(403).json({ message: "لينكات المندوبين لسه متقفلتش للمكان ده" });
     const riders = await db.getRoster(String(restaurant._id));
     res.json({ status: "success", data: { restaurant: { id: restaurant._id, name: restaurant.name || "", slug }, drivers: riders.map((d) => ({ id: d.id, name: d.name })) } });
   }));
