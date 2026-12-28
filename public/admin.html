@@ -10967,6 +10967,19 @@ function calculatePreviewTotals() {
         <label class="ofr-lbl">عبارة كبيرة بدل الدايرة (اختياري)</label>
         <textarea id="ofr-hero-text" oninput="ofrPrev()" rows="2" maxlength="80" placeholder="مثال: فطار شهي وتجربة مختلفة"></textarea>
 
+        <div class="ofr-sec">صورة العرض (اختياري)</div>
+        <div class="ofr-bgrow" style="margin-top:0">
+          <div class="th" id="ofr-img-th" style="background:#f1f5f9"></div>
+          <div class="ctl">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn" id="ofr-img-add" onclick="document.getElementById('ofr-img-file').click()"><i class="fas fa-image"></i> اختار صورة</button>
+              <button type="button" class="btn" id="ofr-img-del" style="color:var(--danger);display:none" onclick="ofrImgClear()"><i class="fas fa-trash"></i> حذف الصورة</button>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:6px">لو فيه صورة، بتظهر كبيرة فوق الكارت. لو مفيش صورة، الكارت بيبقى مضغوط بأيقونة.</div>
+          </div>
+        </div>
+        <input type="file" id="ofr-img-file" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="ofrImgPick(this)" />
+
         <div class="ofr-sec">ينطبق على</div>
         <div class="ofr-chips" id="ofr-scope">
           <div class="ofr-chip" data-v="all" onclick="ofrScope('all')">المنيو بالكامل</div>
@@ -11037,7 +11050,7 @@ function calculatePreviewTotals() {
       (function () {
         var THEMES = { gold:["#f59e0b","#b45309"], fire:["#ef4444","#9a3412"], royal:["#7c3aed","#312e81"], emerald:["#10b981","#065f46"], night:["#334155","#0f172a"], rose:["#ec4899","#9d174d"], brown:["#a1724e","#3e2418"] };
         var ICONS = { percent:"fa-percent", fire:"fa-fire", gift:"fa-gift", star:"fa-star", bolt:"fa-bolt", crown:"fa-crown", tag:"fa-tag" };
-        var cur = null, selCats = [], selProds = [], scope = "all", theme = "gold", icon = "percent", bgImgs = [], bgLayout = "auto", bgGap = 6, textStyle = {}, colorA = "", colorB = "";
+        var cur = null, selCats = [], selProds = [], scope = "all", theme = "gold", icon = "percent", bgImgs = [], bgLayout = "auto", bgGap = 6, textStyle = {}, colorA = "", colorB = "", offerImage = "";
 
         function list() { return Array.isArray(window.offersData) ? window.offersData : []; }
         function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]; }); }
@@ -11084,6 +11097,29 @@ function calculatePreviewTotals() {
           $("ofr-prods").innerHTML = ps.map(function (p) { return '<div class="ofr-chip ' + (selProds.indexOf(p._id) > -1 ? "on" : "") + '" data-id="' + esc(p._id) + '" onclick="ofrProd(this)">' + esc(p.name && p.name.ar) + '</div>'; }).join("") || '<span style="color:#94a3b8;font-size:13px">لا توجد منتجات</span>';
         };
         function bgUrl(u) { return String(u || "").replace(/["'()\\\s<>]/g, function (c) { return "%" + c.charCodeAt(0).toString(16).toUpperCase(); }); }
+        function ofrImgRender() {
+          var th = $("ofr-img-th"), del = $("ofr-img-del"), add = $("ofr-img-add");
+          if (!th) return;
+          th.style.backgroundImage = offerImage ? "url('" + bgUrl(offerImage) + "')" : "";
+          th.style.backgroundColor = offerImage ? "#fff" : "#f1f5f9";
+          th.style.backgroundSize = "cover"; th.style.backgroundPosition = "center";
+          if (del) del.style.display = offerImage ? "" : "none";
+          if (add) add.innerHTML = offerImage ? '<i class="fas fa-image"></i> تغيير الصورة' : '<i class="fas fa-image"></i> اختار صورة';
+        }
+        window.ofrImgClear = function () { offerImage = ""; ofrImgRender(); };
+        window.ofrImgPick = async function (inp) {
+          var f = (inp.files || [])[0]; inp.value = "";
+          if (!f) return;
+          var btn = $("ofr-img-add"), old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الرفع';
+          try {
+            var fd = new FormData(); fd.append("image", f);
+            var res = await fetch("/api/v1/offers/upload-bg", { method: "POST", headers: { Authorization: "Bearer " + token }, body: fd });
+            var d = await res.json().catch(function () { return {}; });
+            if (!res.ok || !d.url) Swal.fire("خطأ", d.message || "فشل رفع الصورة", "error");
+            else offerImage = d.url;
+          } catch (e) { Swal.fire("خطأ", "فشل الاتصال بالسيرفر", "error"); }
+          btn.disabled = false; btn.innerHTML = old; ofrImgRender();
+        };
         var FONTS = { "Tajawal":1, "Cairo":1, "Almarai":1, "Amiri":1, "Zain":1, "Changa":1, "El Messiri":1, "Reem Kufi":1, "Readex Pro":1, "IBM Plex Sans Arabic":1, "Noto Kufi Arabic":1, "Markazi Text":1, "Mada":1, "Harmattan":1, "Lemonada":1, "Rubik":1, "Baloo Bhaijaan 2":1, "Aref Ruqaa":1, "Lalezar":0, "Katibeh":0 };
         var TS_KEYS = [["badge","الشارة (النسبة)"],["hero","العبارة الكبيرة"],["title","العنوان"],["message","الرسالة"],["chips","شارات النطاق"],["timerLabel","نص العداد"],["timer","أرقام العداد"],["button","الزرار"]];
         var LAYOUTS = [["auto","تلقائي"],["stack","فوق بعض"],["columns","أعمدة"],["rows","صفوف"],["grid","شبكة"],["mosaic","موزايك"]];
@@ -11228,6 +11264,8 @@ function calculatePreviewTotals() {
           $("ofr-percent").value = o.discountPercent || 20; $("ofr-btn").value = o.buttonText || "اطلب دلوقتي";
           $("ofr-badge").value = o.badgeText || ""; $("ofr-badgesub").value = o.badgeSub || "";
           $("ofr-hero-text").value = o.heroText || "";
+          offerImage = /^https?:\/\//i.test(String(o.image || "").trim()) ? String(o.image).trim() : "";
+          ofrImgRender();
           $("ofr-start").value = toLocal(o.startsAt); $("ofr-end").value = toLocal(o.endsAt);
           $("ofr-freq").value = o.frequency || "session"; $("ofr-psearch").value = "";
           $("ofr-apply").checked = o.applyPrices !== false; $("ofr-popup").checked = o.showPopup !== false; $("ofr-enabled").checked = o.enabled !== false;
@@ -11272,7 +11310,8 @@ function calculatePreviewTotals() {
             startsAt: s ? new Date(s).toISOString() : null, endsAt: e ? new Date(e).toISOString() : null,
             bgLayout: bgLayout, bgGap: bgGap, textStyle: JSON.parse(JSON.stringify(textStyle)),
             bgImages: bgImgs.map(function (b) { return { url: b.url, opacity: Number(b.opacity), blur: Number(b.blur) || 0 }; }),
-            theme: theme, colorA: colorA, colorB: colorB, icon: icon, buttonText: $("ofr-btn").value.trim() || "اطلب دلوقتي", frequency: $("ofr-freq").value
+            theme: theme, colorA: colorA, colorB: colorB, icon: icon, buttonText: $("ofr-btn").value.trim() || "اطلب دلوقتي", frequency: $("ofr-freq").value,
+            image: offerImage || ""
           };
           var arr = list().slice(); if (cur !== null) arr[cur] = o; else arr.push(o);
           if (await persist(arr, "تم حفظ العرض")) ofrClose();

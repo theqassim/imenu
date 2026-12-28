@@ -2093,6 +2093,131 @@
       }
       .pz-btn:active { transform: scale(.97); }
 
+      /* ===== كارت العروض الموحّد: كارت واحد لكل أنواع العروض ===== */
+      .ofc-ov {
+        position: fixed; inset: 0; z-index: 1300; display: none;
+        align-items: center; justify-content: center; padding: 20px;
+        background: rgba(10, 10, 20, .62);
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        opacity: 0; transition: opacity .32s ease;
+      }
+      .ofc-ov.show { display: flex; }
+      .ofc-ov.in { opacity: 1; }
+      .ofc-wrap { width: 100%; max-width: 348px; display: flex; flex-direction: column; }
+      .ofc-card {
+        position: relative; width: 100%; overflow: hidden;
+        border-radius: 22px; background: var(--card-bg); color: var(--text-main);
+        border: 1px solid var(--border);
+        box-shadow: 0 26px 60px -22px rgba(0, 0, 0, .6);
+        transform: translateY(16px) scale(.97); opacity: 0;
+        transition: transform .45s cubic-bezier(.22, .9, .3, 1), opacity .32s ease;
+        --ofc-gold: #8a6519; --ofc-soft: #f7f0dd;
+      }
+      body.dark-mode .ofc-card { --ofc-gold: #e2c274; --ofc-soft: rgba(212, 175, 55, .16); }
+      .ofc-ov.in .ofc-card { transform: none; opacity: 1; }
+      .ofc-stage { position: relative; overflow: hidden; transition: height .45s cubic-bezier(.22, .9, .3, 1); }
+      .ofc-layer { position: absolute; top: 0; left: 0; right: 0; opacity: 1; transition: opacity .16s ease; }
+      .ofc-layer.leave { opacity: 0; }
+      .ofc-slide { transition: opacity .45s cubic-bezier(.22, .9, .3, 1), transform .45s cubic-bezier(.22, .9, .3, 1); }
+      .ofc-slide.enter { opacity: 0; transform: translateY(8px); }
+
+      .ofc-pill {
+        position: absolute; top: 12px; inset-inline-start: 12px; z-index: 6;
+        font-size: 11.5px; font-weight: 800; letter-spacing: .1px;
+        padding: 6px 11px; border-radius: 999px;
+        background: var(--ofc-soft); color: var(--ofc-gold);
+      }
+      .ofc-x {
+        position: absolute; top: 11px; inset-inline-end: 11px; z-index: 6;
+        width: 34px; height: 34px; padding: 0; border-radius: 50%;
+        border: 1px solid var(--border); background: var(--card-bg); color: #8c8c8c;
+        display: flex; align-items: center; justify-content: center; cursor: pointer;
+      }
+      .ofc-x svg { width: 15px; height: 15px; }
+      .ofc-card.on-hero .ofc-pill {
+        background: rgba(18, 13, 6, .46); color: #fff;
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      }
+      .ofc-card.on-hero .ofc-x {
+        border-color: rgba(255, 255, 255, .35); background: rgba(18, 13, 6, .46); color: #fff;
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      }
+
+      .ofc-hero { position: relative; height: 208px; background: var(--input-bg); }
+      .ofc-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .ofc-hero-fit { background: #fbf3e2; }
+      .ofc-hero-fit .ofc-scrim { display: none; }
+      .ofc-hero-fit img { object-fit: contain; padding: 14px 16px; }
+      .ofc-scrim {
+        position: absolute; inset: 0 0 auto 0; height: 96px; pointer-events: none;
+        background: linear-gradient(180deg, rgba(14, 10, 4, .5), rgba(14, 10, 4, 0));
+      }
+
+      .ofc-body { padding: 18px 20px 20px; }
+      .ofc-compact { padding: 48px 20px 20px; }
+      .ofc-head { display: flex; align-items: center; gap: 12px; }
+      .ofc-mark {
+        width: 56px; height: 56px; flex: none; border-radius: 16px;
+        background: var(--ofc-soft); color: var(--ofc-gold);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .ofc-mark svg { width: 27px; height: 27px; }
+      .ofc-title {
+        margin: 0; font-family: inherit; font-weight: 800; letter-spacing: -.2px;
+        font-size: 20px; line-height: 1.35; color: var(--text-main); overflow-wrap: anywhere;
+      }
+      .ofc-compact .ofc-title { font-size: 19.5px; }
+      .ofc-title b { color: var(--ofc-gold); font-weight: 800; }
+      .ofc-msg {
+        margin: 9px 0 0; font-size: 13px; line-height: 1.8; font-weight: 500;
+        color: var(--text-sub); overflow-wrap: anywhere;
+      }
+      .ofc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 13px; }
+      .ofc-chip {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-size: 11.5px; font-weight: 700; line-height: 1;
+        padding: 6px 10px; border-radius: 999px;
+        background: var(--input-bg); color: var(--text-sub);
+      }
+      .ofc-chip svg { width: 13px; height: 13px; flex: none; }
+      .ofc-chip-t { background: var(--ofc-soft); color: var(--ofc-gold); }
+      .ofc-tm { font-variant-numeric: tabular-nums; font-weight: 800; }
+      .ofc-cta {
+        display: block; width: 100%; height: 48px; margin-top: 17px;
+        border: 0; border-radius: 14px; cursor: pointer;
+        font-family: inherit; font-size: 15px; font-weight: 800;
+        background: var(--primary); color: #fff;
+        transition: transform .15s ease, opacity .15s ease;
+      }
+      .ofc-cta:active { transform: scale(.985); }
+      .ofc-cta-q { background: var(--ofc-soft); color: var(--ofc-gold); }
+
+      .ofc-pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
+      .ofc-pager.one { display: none; }
+      .ofc-nav {
+        width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+        background: rgba(20, 16, 10, .34); color: #fff; cursor: pointer;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, .18);
+        display: flex; align-items: center; justify-content: center;
+        backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+        transition: background .2s ease, opacity .2s ease;
+      }
+      .ofc-nav svg { width: 19px; height: 19px; }
+      .ofc-nav:active { background: rgba(20, 16, 10, .52); }
+      .ofc-nav:disabled { opacity: .28; cursor: default; }
+      .ofc-dots { display: flex; align-items: center; gap: 6px; }
+      .ofc-dots i {
+        display: block; width: 6px; height: 6px; border-radius: 999px;
+        background: rgba(255, 255, 255, .62); cursor: pointer;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+        transition: width .25s ease, background .25s ease;
+      }
+      .ofc-dots i.on { width: 20px; background: #fff; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .ofc-card, .ofc-stage, .ofc-slide, .ofc-layer { transition: none !important; }
+      }
+
       .offer-fab {
         position: fixed;
         bottom: 100px;
@@ -3042,7 +3167,6 @@
             renderMenu(data.data.menu);
             renderOwnerNotice(restaurant);
             if (typeof initOffersPopup === "function") initOffersPopup();
-            if (typeof initAnnouncementPopup === "function") initAnnouncementPopup();
           }
         } catch (err) {
           console.log(err);
@@ -3607,188 +3731,6 @@ const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick
       }
 
       /* ===== بوب أب التنبيه (بيتفتح بعد بوب أب العروض لو فيه واحد) ===== */
-      (function () {
-        const THEMES = ["gold", "fire", "royal", "emerald", "night", "rose", "brown"];
-        const nf = (n) => Number(n).toLocaleString(isEn() ? "en-US" : "ar-EG");
-        const el = (tag, cls, txt) => {
-          const e = document.createElement(tag);
-          if (cls) e.className = cls;
-          if (txt != null) e.textContent = txt;
-          return e;
-        };
-        let timer = null;
-        const hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-        const freqOf = (a) => (["session", "once", "daily", "always"].includes(a.popupFreq) ? a.popupFreq : "session");
-        const seenKey = (a) => "ann_seen_" + a.id + "_" + hash([a.title, a.message, a.minAmount, a.orderPercent, a.endsAt, a.theme, a.colorA, a.colorB, a.tagText, a.buttonText].join("|"));
-        function wasSeen(a) {
-          try {
-            const f = freqOf(a);
-            if (f === "always") return false;
-            if (f === "session") return sessionStorage.getItem(seenKey(a)) === "1";
-            const v = localStorage.getItem(seenKey(a));
-            return f === "once" ? v === "1" : v === new Date().toDateString();
-          } catch (e) { return false; }
-        }
-        function markSeen(a) {
-          try {
-            const f = freqOf(a);
-            if (f === "always") return;
-            if (f === "session") sessionStorage.setItem(seenKey(a), "1");
-            else if (f === "once") localStorage.setItem(seenKey(a), "1");
-            else localStorage.setItem(seenKey(a), new Date().toDateString());
-          } catch (e) {}
-        }
-        function subTotal() { let s = 0; for (const id in cart) s += cart[id].price * cart[id].qty; return s; }
-        function current() {
-          if (typeof window.getOrderOfferStatus !== "function") return null;
-          const sub = subTotal();
-          const status = window.getOrderOfferStatus(sub);
-          if (!status) return null;
-          const a = (window.__announcements || []).find((x) => x && x.enabled !== false &&
-            (Number(x.orderPercent) || 0) === status.orderPercent && (Number(x.minAmount) || 0) === status.minAmount);
-          return a ? { a, status, sub } : null;
-        }
-        function content(c) {
-          const { a, status, sub } = c;
-          const theme = THEMES.includes(a.theme) ? a.theme : "fire";
-          const slide = el("div", "offer-slide oc-" + theme);
-          if (/^#[0-9a-f]{6}$/i.test(a.colorA || "") && /^#[0-9a-f]{6}$/i.test(a.colorB || "")) {
-            slide.style.setProperty("--oa", a.colorA);
-            slide.style.setProperty("--ob", a.colorB);
-          }
-          const hero = el("div", "offer-hero");
-          const cf = el("div", "offer-confetti");
-          const cols = ["#ffffff", "#ffe08a", "#ffb3c1", "#bff3d4", "#cfe3ff"];
-          for (let i = 0; i < 22; i++) {
-            const s = el("span");
-            s.style.left = Math.random() * 100 + "%";
-            s.style.background = cols[i % cols.length];
-            s.style.animationDuration = 3 + Math.random() * 3 + "s";
-            s.style.animationDelay = -Math.random() * 5 + "s";
-            cf.append(s);
-          }
-          const badge = el("div", "offer-badge");
-          const pct = el("span", "pct", nf(status.orderPercent) + "%");
-          pct.dir = "ltr"; pct.style.fontSize = "44px";
-          badge.append(pct, el("span", "off", isEn() ? "OFF" : "خصم"));
-          const ic = el("div", "offer-badge-icon"); ic.append(el("i", "fas fa-gift"));
-          badge.append(ic);
-          hero.append(cf, badge);
-
-          const body = el("div", "offer-body");
-          body.append(el("h2", "offer-title", a.title || (isEn() ? nf(status.orderPercent) + "% off your order" : "خصم " + nf(status.orderPercent) + "% على طلبك")));
-          if (a.message) body.append(el("p", "offer-msg", a.message));
-          const chips = el("div", "offer-scope");
-          const tagText = typeof a.tagText === "string" ? a.tagText : (isEn() ? "Special offer on your whole bill" : "عرض خاص على الفاتورة كلها");
-          if (tagText) chips.append(el("span", "offer-chip", tagText));
-          chips.append(el("span", "offer-chip", (isEn() ? "From " : "من ") + nf(status.minAmount) + (isEn() ? " EGP" : " ج.م")));
-          body.append(chips);
-
-          const hint = el("p", "an-pop-hint");
-          if (status.active) hint.append(...(isEn() ? ["Discount applied — you saved ", el("em", "", nf(Math.round(window.calculateOrderOfferDiscount ? window.calculateOrderOfferDiscount(sub) : 0)) + " EGP")] : ["الخصم متطبق على طلبك — وفّرت ", el("em", "", nf(Math.round(window.calculateOrderOfferDiscount ? window.calculateOrderOfferDiscount(sub) : 0)) + " ج.م")]));
-          else if (sub > 0) hint.append(...(isEn() ? ["Only ", el("em", "", nf(Math.ceil(status.remaining)) + " EGP"), " left to get " + nf(status.orderPercent) + "% off"] : ["فاضل ", el("em", "", nf(Math.ceil(status.remaining)) + " ج.م"), " وتاخد خصم " + nf(status.orderPercent) + "%"]));
-          else hint.append(...(isEn() ? ["Order for ", el("em", "", nf(status.minAmount) + " EGP"), " or more and get " + nf(status.orderPercent) + "% off"] : ["اطلب بـ ", el("em", "", nf(status.minAmount) + " ج.م"), " أو أكتر وخد خصم " + nf(status.orderPercent) + "%"]));
-          body.append(hint);
-
-          const end = a.endsAt ? Date.parse(a.endsAt) : NaN;
-          if (!isNaN(end) && end > Date.now()) {
-            body.append(el("div", "offer-timer-label", isEn() ? "⏳ Offer ends in" : "⏳ العرض ينتهي خلال"));
-            const t = el("div", "an-ptimer"); t.dataset.end = String(end);
-            const unitLabels = isEn() ? ["Days", "Hrs", "Min", "Sec"] : ["يوم", "ساعة", "دقيقة", "ثانية"];
-            [["d", unitLabels[0]], ["h", unitLabels[1]], ["m", unitLabels[2]], ["s", unitLabels[3]]].forEach(([k, label]) => {
-              const box = el("div", "t t-" + k); box.append(el("b", "", "00"), el("small", "", label)); t.append(box);
-            });
-            body.append(t);
-          }
-          const cta = el("button", "offer-cta", (status.active
-            ? (isEn() ? "Review cart & confirm" : "راجع السلة وأكّد الطلب")
-            : (a.buttonText || (isEn() ? "Start your order now" : "ابدأ اطلب دلوقتي"))) + "");
-          cta.dir = "auto"; // owner-authored buttonText keeps its own direction
-          cta.type = "button";
-          cta.onclick = () => {
-            close();
-            if (status.active) return setTimeout(openCart, 350);
-            const m = document.getElementById("menu-container");
-            const hh = (document.querySelector(".sticky-header") || {}).offsetHeight || 0;
-            if (m) setTimeout(() => window.scrollTo({ top: m.getBoundingClientRect().top + window.scrollY - hh - 6, behavior: "smooth" }), 350);
-          };
-          body.append(cta);
-          slide.append(hero, body);
-          return slide;
-        }
-        function tick() {
-          document.querySelectorAll(".an-ptimer").forEach((t) => {
-            const diff = Number(t.dataset.end) - Date.now();
-            if (diff <= 0) { t.style.display = "none"; return; }
-            const p = (n) => String(n).padStart(2, "0");
-            const d = Math.floor(diff / 86400000);
-            t.querySelector(".t-d").style.display = d > 0 ? "" : "none";
-            t.querySelector(".t-d b").textContent = p(d);
-            t.querySelector(".t-h b").textContent = p(Math.floor((diff % 86400000) / 3600000));
-            t.querySelector(".t-m b").textContent = p(Math.floor((diff % 3600000) / 60000));
-            t.querySelector(".t-s b").textContent = p(Math.floor((diff % 60000) / 1000));
-          });
-        }
-        function open(c) {
-          let ov = document.getElementById("an-overlay");
-          if (!ov) {
-            ov = el("div", "offer-overlay"); ov.id = "an-overlay";
-            ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest(".offer-close")) close(); });
-            document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-            document.body.append(ov);
-          }
-          const card = el("div", "offer-card");
-          card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
-          // locale-rendered system phrases + owner-authored content: keep the dictionary pass out.
-          card.setAttribute("data-imenu-skip", "1");
-          const x = el("button", "offer-close"); x.type = "button"; x.setAttribute("aria-label", "إغلاق"); x.append(el("i", "fas fa-times"));
-          card.append(x, content(c));
-          ov.replaceChildren(card);
-          markSeen(c.a);
-          ov.classList.add("show");
-          document.body.style.overflow = "hidden";
-          requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("in")));
-          tick(); clearInterval(timer); timer = setInterval(tick, 1000);
-        }
-        function close() {
-          const ov = document.getElementById("an-overlay");
-          if (!ov || !ov.classList.contains("show")) return;
-          ov.classList.remove("in");
-          document.body.style.overflow = "";
-          clearInterval(timer);
-          setTimeout(() => { if (!ov.classList.contains("in")) ov.classList.remove("show"); }, 380);
-        }
-        // language switch while the popup is open: rebuild it in the new language
-        window.addEventListener("imenu-lang-changed", function () {
-          try {
-            const ov = document.getElementById("an-overlay");
-            if (ov && ov.classList.contains("show")) { const c = current(); if (c) open(c); }
-          } catch (e) {}
-        });
-        function waitAndOpen(id) {
-          let tries = 0;
-          clearInterval(window.__anWait);
-          window.__anWait = setInterval(() => {
-            tries++;
-            const off = document.getElementById("offer-overlay");
-            if (off && off.classList.contains("show")) { if (tries > 240) clearInterval(window.__anWait); return; } // استنى بوب أب العروض يخلص
-            if (tries < 3) return; // أول ~1.5 ثانية: نسيب بوب أب العروض يفتح الأول لو فيه
-            clearInterval(window.__anWait);
-            const c = current();
-            if (c && c.a.id === id && !wasSeen(c.a)) open(c);
-          }, 500);
-        }
-        window.initAnnouncementPopup = function () {
-          const first = !window.__anPopInit;
-          const known = window.__anKnown || [];
-          window.__anPopInit = true;
-          const c = current();
-          if (!c) { window.__anKnown = []; close(); return; }
-          window.__anKnown = [c.a.id];
-          if (c.a.showPopup === false || wasSeen(c.a)) return;
-          if (first || known.indexOf(c.a.id) === -1) waitAndOpen(c.a.id);
-        };
-      })();
 
       function syncRowControls() {
         if (!NEW_DESIGN) return;
@@ -4589,17 +4531,15 @@ function trackOrder(orderId) {
 </script>
     <script>
       (function () {
-        const ICONS = { percent: "fa-percent", fire: "fa-fire", gift: "fa-gift", star: "fa-star", bolt: "fa-bolt", crown: "fa-crown", tag: "fa-tags" };
+        const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
         const THEMES = ["gold", "fire", "royal", "emerald", "night", "rose", "brown"];
         const HEX6 = /^#[0-9a-fA-F]{6}$/;
+        const ICONS = { percent: "fa-percent", fire: "fa-fire", gift: "fa-gift", star: "fa-star", bolt: "fa-bolt", crown: "fa-crown", tag: "fa-tags" };
         function ocStyle(o) {
           return o && HEX6.test(o.colorA || "") && HEX6.test(o.colorB || "")
             ? "--oa:" + o.colorA + ";--ob:" + o.colorB + ";" : "";
         }
-        const CONFETTI = ["#ffffff", "#fff3b0", "#ffd166", "#ffffff", "#fde68a"];
-        const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
-        let idx = 0, tickTimer = null, expiryTimer = null, openList = [], touchX = null;
+        const L = (ar, en) => (isEn() ? en : ar);
 
         function ts(v) { const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t; }
         function isActive(o) {
@@ -4667,7 +4607,7 @@ function trackOrder(orderId) {
         };
 
         function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
-        function seenKey(o) { return "offer_seen_" + o.id + "_" + hash([o.title, o.message, o.heroText, o.discountPercent, o.badgeText, o.endsAt, o.theme, o.colorA, o.colorB].join("|")); }
+        function seenKey(o) { return "offer_seen_" + o.id + "_" + hash([o.title, o.message, o.heroText, o.discountPercent, o.badgeText, o.endsAt, o.theme, o.colorA, o.colorB, o.image].join("|")); }
         function wasSeen(o) {
           try {
             const f = o.frequency || "session";
@@ -4687,223 +4627,136 @@ function trackOrder(orderId) {
             else localStorage.setItem(seenKey(o), new Date().toDateString());
           } catch (e) {}
         }
+        const annFreq = (a) => (["session", "once", "daily", "always"].includes(a.popupFreq) ? a.popupFreq : "session");
+        const annKey = (a) => "ann_seen_" + a.id + "_" + hash([a.title, a.message, a.minAmount, a.orderPercent, a.endsAt, a.theme, a.colorA, a.colorB, a.tagText, a.buttonText].join("|"));
+        function annWasSeen(a) {
+          try {
+            const f = annFreq(a);
+            if (f === "always") return false;
+            if (f === "session") return sessionStorage.getItem(annKey(a)) === "1";
+            const v = localStorage.getItem(annKey(a));
+            return f === "once" ? v === "1" : v === new Date().toDateString();
+          } catch (e) { return false; }
+        }
+        function annMarkSeen(a) {
+          try {
+            const f = annFreq(a);
+            if (f === "always") return;
+            if (f === "session") sessionStorage.setItem(annKey(a), "1");
+            else if (f === "once") localStorage.setItem(annKey(a), "1");
+            else localStorage.setItem(annKey(a), new Date().toDateString());
+          } catch (e) {}
+        }
 
-        function scopeChips(o) {
-          const h = scopeChipsRaw(o), st = tsty(o, "chips");
-          return st ? h.replace(/<span class="offer-chip">/g, '<span class="offer-chip" style="' + st + '">') : h;
-        }
-        function scopeChipsRaw(o) {
-          const raw = window.__rawMenu || [];
-          let h = "";
-          if (o.scope === "categories" && (o.categories || []).length) {
-            const c = o.categories;
-            h += c.slice(0, 4).map((x) => '<span class="offer-chip">' + esc(x) + "</span>").join("");
-            if (c.length > 4) h += '<span class="offer-chip">+' + (c.length - 4) + "</span>";
-            return h;
-          }
-          if (o.scope === "products" && (o.productIds || []).length) {
-            const names = raw.filter((p) => o.productIds.indexOf(p._id) > -1).map((p) => pickName(p));
-            h += names.slice(0, 3).map((x) => '<span class="offer-chip">' + esc(x) + "</span>").join("");
-            if (names.length > 3) h += '<span class="offer-chip">+' + (names.length - 3) + "</span>";
-            return h;
-          }
-          if (!h) h = '<span class="offer-chip"><i class="fas fa-store" style="margin-left:5px"></i>على المنيو بالكامل</span>';
-          else if (o.scope === "all") h += '<span class="offer-chip"><i class="fas fa-store" style="margin-left:5px"></i>على المنيو بالكامل</span>';
-          return h;
-        }
-        function confettiHTML() {
-          let h = "";
-          for (let i = 0; i < 16; i++) {
-            const l = Math.random() * 100, d = (Math.random() * 3).toFixed(2), s = (2.8 + Math.random() * 2.4).toFixed(2);
-            h += '<span style="left:' + l.toFixed(1) + "%;background:" + CONFETTI[i % CONFETTI.length] + ";animation-duration:" + s + "s;animation-delay:" + d + 's"></span>';
-          }
-          return h;
-        }
-        function cssUrl(u) {
-          return String(u || "").trim().replace(/["'()\\\s<>]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
-        }
-        const OFFER_FONTS = {
-          "Tajawal": 1, "Cairo": 1, "Almarai": 1, "Amiri": 1, "Zain": 1, "Changa": 1, "El Messiri": 1, "Reem Kufi": 1,
-          "Readex Pro": 1, "IBM Plex Sans Arabic": 1, "Noto Kufi Arabic": 1, "Markazi Text": 1, "Mada": 1, "Harmattan": 1,
-          "Lemonada": 1, "Rubik": 1, "Baloo Bhaijaan 2": 1, "Aref Ruqaa": 1, "Lalezar": 0, "Katibeh": 0,
+        /* ===== drawn icons (no emoji) ===== */
+        const SVG = (p, w) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 1.7) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>";
+        const ICO = {
+          percent: SVG('<line x1="19" y1="5" x2="5" y2="19"/><circle cx="7.5" cy="7.5" r="2.6"/><circle cx="16.5" cy="16.5" r="2.6"/>'),
+          fire: SVG('<path d="M12 3s5 4.2 5 9a5 5 0 0 1-10 0c0-2 1-3.4 2-4.4 0 1.6.8 2.4 1.7 2.4C12 10 12 6.4 12 3z"/>'),
+          gift: SVG('<rect x="3" y="9" width="18" height="12" rx="2.5"/><path d="M3 13.4h18"/><path d="M12 9v12"/><path d="M12 9C10.4 6.2 7.2 5.6 6.4 7.5 5.6 9.4 8.6 9.6 12 9z"/><path d="M12 9c1.6-2.8 4.8-3.4 5.6-1.5.8 1.9-2.2 2.1-5.6 1.5z"/>'),
+          star: SVG('<path d="m12 3.6 2.6 5.4 5.9.8-4.3 4.1 1.1 5.8L12 17l-5.3 2.7 1.1-5.8L3.5 9.8l5.9-.8z"/>'),
+          bolt: SVG('<path d="M13 2.5 4.5 13.6h6L11 21.5 19.5 10.4h-6z"/>'),
+          crown: SVG('<path d="M3.5 18h17"/><path d="M4 15 2.8 6.8l5.2 3.4L12 4.5l4 5.7 5.2-3.4L20 15z"/>'),
+          tag: SVG('<path d="M20.6 13.4 12.9 21a2 2 0 0 1-2.8 0L3.4 14.2V3.4h10.8l6.4 6.4a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.4"/>'),
+          bell: SVG('<path d="M18 8.5a6 6 0 1 0-12 0c0 5.5-2 6.5-2 6.5h16s-2-1-2-6.5"/><path d="M10.3 19.5a2 2 0 0 0 3.4 0"/>'),
+          clock: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.4v4.9l3.2 2"/>', 1.6),
+          x: SVG('<path d="M6.5 6.5l11 11"/><path d="M17.5 6.5l-11 11"/>', 2),
+          chevR: SVG('<path d="M9.5 5.5 16 12l-6.5 6.5"/>', 2.2),
+          chevL: SVG('<path d="M14.5 5.5 8 12l6.5 6.5"/>', 2.2),
         };
-        const _fontsLoaded = {};
-        function loadOfferFont(name) {
-          if (!Object.prototype.hasOwnProperty.call(OFFER_FONTS, name) || _fontsLoaded[name]) return;
-          _fontsLoaded[name] = true;
-          const l = document.createElement("link");
-          l.rel = "stylesheet";
-          l.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(name).replace(/%20/g, "+") +
-            (OFFER_FONTS[name] ? ":wght@400;700" : "") + "&display=swap";
-          document.head.appendChild(l);
-        }
-        function tsty(o, k, extra) {
-          const t = o.textStyle && o.textStyle[k];
-          let st = "";
-          if (t) {
-            if (t.color && /^#[0-9a-fA-F]{6}$/.test(t.color)) st += "color:" + t.color + ";";
-            if (t.font && Object.prototype.hasOwnProperty.call(OFFER_FONTS, t.font)) {
-              loadOfferFont(t.font);
-              st += "font-family:'" + t.font + "',sans-serif;";
-            }
+
+        /* ===== offer copy ===== */
+        function offerChipTexts(o) {
+          const out = [];
+          const raw = window.__rawMenu || [];
+          if (o.scope === "categories" && (o.categories || []).length) {
+            o.categories.slice(0, 3).forEach((c) => out.push(pickCat(c)));
+            if (o.categories.length > 3) out.push("+" + (o.categories.length - 3));
+          } else if (o.scope === "products" && (o.productIds || []).length) {
+            const names = raw.filter((p) => o.productIds.indexOf(p._id) > -1).map(pickName);
+            names.slice(0, 3).forEach((n) => out.push(n));
+            if (names.length > 3) out.push("+" + (names.length - 3));
+          } else {
+            out.push(L("على المنيو بالكامل", "Whole menu"));
           }
-          if (t && (t.weight === "400" || t.weight === "700" || t.weight === "900")) st += "font-weight:" + t.weight + ";";
-          return st + (extra || "");
+          return out;
+        }
+        function titleHTML(s) {
+          return esc(s).replace(/([0-9\u0660-\u0669]+\s*[%\u066A]?)/g, "<b>$1</b>");
+        }
+        function money(n) { return Number(n || 0).toLocaleString("en-US"); }
+        function liveEnd(v) { const t = ts(v); return t && t > Date.now() ? t : 0; }
+
+        function currentAnnouncement() {
+          if (typeof window.getOrderOfferStatus !== "function") return null;
+          let sub = 0;
+          try { for (const id in cart) { if (Object.prototype.hasOwnProperty.call(cart, id) && cart[id]) sub += Number(cart[id].price) * Number(cart[id].qty); } } catch (e) {}
+          const status = window.getOrderOfferStatus(sub);
+          if (!status) return null;
+          const a = (window.__announcements || []).find((x) => x && x.enabled !== false &&
+            (Number(x.orderPercent) || 0) === status.orderPercent && (Number(x.minAmount) || 0) === status.minAmount);
+          return a ? { a, status, sub } : null;
         }
 
-        function cssUrl(u) {
-          return String(u || "").trim().replace(/["'()\\\s<>]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+        /* ===== the unified card ===== */
+        let slides = [], idx = 0, autoTimer = null, tickTimer = null, stopped = false, opened = false, touchX = null;
+
+        function offerSlide(o) {
+          return {
+            key: "o:" + o.id, seen: wasSeen(o),
+            pill: L("عرض", "Offer"),
+            title: o.title || ((Number(o.discountPercent) || 0) + "% " + L("خصم", "off")),
+            message: o.message || "",
+            image: /^https?:\/\//i.test(String(o.image || "").trim()) ? String(o.image).trim() : "",
+            icon: ICO[o.icon] ? o.icon : "percent",
+            chips: offerChipTexts(o), end: liveEnd(o.endsAt),
+            cta: o.buttonText || L("استمتع بالعرض", "Enjoy the offer"), quiet: false,
+            mark: () => markSeen(o),
+            onCta: () => scrollToOfferTarget(o),
+          };
         }
-        function bgLayersHTML(o) {
-          const imgs = (Array.isArray(o.bgImages) ? o.bgImages : []).filter((i) => i && /^https?:\/\//i.test(String(i.url || "").trim()));
-          const n = imgs.length;
-          if (!n) return "";
-          let layout = ["auto", "stack", "columns", "rows", "grid", "mosaic"].indexOf(o.bgLayout) > -1 ? o.bgLayout : "auto";
-          if (layout === "auto") layout = n === 1 ? "stack" : n === 2 ? "columns" : n === 3 ? "mosaic" : "grid";
-          if (n === 1) layout = "stack";
-          const gap = Math.min(24, Math.max(0, Number(o.bgGap)));
-          const g = (Number.isFinite(gap) ? gap : 6) + "px";
-          let box = "";
-          if (layout === "columns") box = "grid-template-columns:repeat(" + n + ",1fr);gap:" + g;
-          else if (layout === "rows") box = "grid-template-rows:repeat(" + n + ",1fr);gap:" + g;
-          else if (layout === "grid") box = "grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;gap:" + g;
-          else if (layout === "mosaic") box = "grid-template-columns:1.15fr 1fr;grid-template-rows:repeat(" + (n - 1) + ",1fr);gap:" + g;
-          const cells = imgs.map((i, k) => {
-            const op = Math.min(100, Math.max(0, Number(i.opacity)));
-            const bl = Math.min(30, Math.max(0, Number(i.blur) || 0));
-            const edge = bl > 0 ? -(bl * 2) : 0;
-            let cs = "";
-            if (layout === "grid" && n % 2 === 1 && k === n - 1) cs = ' style="grid-column:1/-1"';
-            if (layout === "mosaic" && k === 0) cs = ' style="grid-row:1/span ' + (n - 1) + '"';
-            return '<div class="c"' + cs + '><i style="inset:' + edge + "px;background-image:url('" + cssUrl(i.url) + "');opacity:" +
-              ((Number.isFinite(op) ? op : 40) / 100) + ";filter:blur(" + bl + 'px)"></i></div>';
-          }).join("");
-          return '<div class="offer-bg ' + (layout === "stack" ? "stack" : "") + '"' + (box ? ' style="' + box + '"' : "") + ">" + cells + "</div>";
+        function pizzaSlide() {
+          const cfg = window.__pizzaCfg;
+          if (!cfg) return null;
+          let seen = false;
+          try { seen = sessionStorage.getItem("pizza_offer_seen_v1") === "1"; } catch (e) {}
+          return {
+            key: "pz", seen: seen,
+            pill: L("عرض البيتزا", "Pizza offer"),
+            title: cfg.title, message: cfg.message,
+            image: "/assets/img/offer-pizza-2plus1.png", fit: true,
+            icon: "gift", chips: [{ t: cfg.nums, ltr: true }], end: 0,
+            cta: cfg.button || L("شوف بيتزا", "See pizza"), quiet: false,
+            mark: () => { try { sessionStorage.setItem("pizza_offer_seen_v1", "1"); } catch (e) {} },
+            onCta: () => { if (typeof window.pizzaScrollTo === "function") window.pizzaScrollTo(cfg); },
+          };
         }
-
-        function slideHTML(o) {
-          const theme = THEMES.indexOf(o.theme) > -1 ? o.theme : "gold";
-          const pctNum = Number(o.discountPercent) > 0 ? Number(o.discountPercent) : 0;
-          const pct = o.badgeText ? esc(o.badgeText) : pctNum ? pctNum + "%" : "";
-          const fs = pct.length > 6 ? 22 : pct.length > 4 ? 30 : 44;
-          const icon = ICONS[o.icon] || ICONS.percent;
-          const inner = pct
-            ? '<span class="pct" dir="ltr" style="font-size:' + fs + 'px;' + tsty(o, "badge") + '">' + pct + '</span><span class="off" style="' + tsty(o, "badge") + '">' + esc(o.badgeSub || "خصم") + "</span>"
-            : '<i class="fas ' + icon + '" style="font-size:50px;' + tsty(o, "badge") + '"></i>';
-          const hero = o.heroText
-            ? '<div class="offer-hero-text" style="' + tsty(o, "hero") + '">' + esc(o.heroText) + '</div>'
-            : '<div class="offer-badge">' + inner + '<div class="offer-badge-icon"><i class="fas ' + icon + '"></i></div></div>';
-          const end = ts(o.endsAt);
-          const timer = end && end > Date.now()
-            ? '<div class="offer-timer-label" style="' + tsty(o, "timerLabel") + '">⏳ العرض ينتهي خلال</div><div class="offer-timer" data-end="' + end + '">' +
-              '<div class="t t-d"><b style="' + tsty(o, "timer") + '">00</b><small style="' + tsty(o, "timer") + '">يوم</small></div><div class="t"><b class="h" style="' + tsty(o, "timer") + '">00</b><small style="' + tsty(o, "timer") + '">ساعة</small></div>' +
-              '<div class="t"><b class="m" style="' + tsty(o, "timer") + '">00</b><small style="' + tsty(o, "timer") + '">دقيقة</small></div><div class="t"><b class="s" style="' + tsty(o, "timer") + '">00</b><small style="' + tsty(o, "timer") + '">ثانية</small></div></div>'
-            : "";
-          return '<div class="offer-slide oc-' + theme + '"' + (ocStyle(o) ? ' style="' + ocStyle(o) + '"' : "") + ">" +
-            '<div class="offer-hero"><div class="offer-confetti">' + confettiHTML() + "</div>" +
-            hero + "</div>" +
-            '<div class="offer-body">' + bgLayersHTML(o) +
-            (o.title ? '<h2 class="offer-title" style="' + tsty(o, "title") + '">' + esc(o.title) + "</h2>" : "") +
-            (o.message ? '<p class="offer-msg" style="' + tsty(o, "message") + '">' + esc(o.message) + "</p>" : "") +
-            '<div class="offer-scope">' + scopeChips(o) + "</div>" + timer +
-            '<button type="button" class="offer-cta" style="' + tsty(o, "button") + '" data-id="' + esc(o.id) + '">' + esc(o.buttonText || "استمتع بالعرض") + "</button>" +
-            "</div></div>";
-        }
-
-        function ensureDom() {
-          if (document.getElementById("offer-overlay")) return;
-          const ov = document.createElement("div");
-          ov.id = "offer-overlay";
-          ov.className = "offer-overlay";
-          ov.innerHTML =
-            '<div class="offer-card" role="dialog" aria-modal="true">' +
-            '<button type="button" class="offer-close" aria-label="إغلاق"><i class="fas fa-times"></i></button>' +
-            '<div class="offer-viewport"><div class="offer-track" id="offer-track"></div></div>' +
-            '<div class="offer-dots" id="offer-dots"></div></div>';
-          document.body.appendChild(ov);
-
-          const fab = document.createElement("button");
-          fab.type = "button";
-          fab.id = "offer-fab";
-          fab.className = "offer-fab";
-          fab.innerHTML = '<i class="fas fa-fire"></i> العروض';
-          fab.onclick = function () { openOffers((window.__popupList || []).slice()); };
-          document.body.appendChild(fab);
-
-          ov.addEventListener("click", function (e) {
-            if (e.target === ov || e.target.closest(".offer-close")) return closeOffers();
-            const cta = e.target.closest(".offer-cta");
-            if (cta) return goToOffer((window.__popupList || []).find((o) => String(o.id) === cta.dataset.id));
-            const dot = e.target.closest(".offer-dots i");
-            if (dot) go(Number(dot.dataset.i));
-          });
-          document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeOffers(); });
-          const card = ov.querySelector(".offer-card");
-          card.addEventListener("touchstart", function (e) { touchX = e.touches[0].clientX; }, { passive: true });
-          card.addEventListener("touchend", function (e) {
-            if (touchX === null) return;
-            const dx = e.changedTouches[0].clientX - touchX; touchX = null;
-            if (Math.abs(dx) > 50) go(idx + (dx < 0 ? 1 : -1));
-          }, { passive: true });
+        function announcementSlide() {
+          const c = currentAnnouncement();
+          if (!c || c.a.showPopup === false) return null;
+          const a = c.a, st = c.status, pct = Number(a.orderPercent) || 0;
+          return {
+            key: "a:" + a.id, seen: annWasSeen(a),
+            pill: pct > 0 ? L("عرض الصالة", "Dine-in offer") : L("تنويه", "Notice"),
+            title: a.title || (pct ? (L("خصم " + pct + "% على طلبك", pct + "% off your order")) : L("تنويه", "Notice")),
+            message: a.message || "", image: "", icon: "bell",
+            chips: [L("من ", "From ") + money(st.minAmount) + L(" ج.م", " EGP")],
+            end: liveEnd(a.endsAt),
+            cta: st.active
+              ? L("راجع السلة وأكّد الطلب", "Review cart & confirm")
+              : (a.buttonText || L("ابدأ اطلب دلوقتي", "Start your order now")),
+            quiet: !st.active,
+            mark: () => annMarkSeen(a),
+            onCta: () => {
+              if (st.active) { if (typeof openCart === "function") openCart(); return; }
+              const m = document.getElementById("menu-container");
+              const hh = (document.querySelector(".sticky-header") || {}).offsetHeight || 0;
+              if (m) window.scrollTo({ top: m.getBoundingClientRect().top + window.scrollY - hh - 6, behavior: "smooth" });
+            },
+          };
         }
 
-        function go(i) {
-          if (!openList.length) return;
-          idx = Math.max(0, Math.min(openList.length - 1, i));
-          document.getElementById("offer-track").style.transform = "translateX(" + -idx * 100 + "%)";
-          document.querySelectorAll("#offer-dots i").forEach((d, k) => d.classList.toggle("on", k === idx));
-          const th = THEMES.indexOf(openList[idx].theme) > -1 ? openList[idx].theme : "gold";
-          const dEl = document.getElementById("offer-dots");
-          dEl.className = "offer-dots oc-" + th;
-          dEl.style.cssText = ocStyle(openList[idx]);
-        }
-
-        function tick() {
-          let expired = false;
-          document.querySelectorAll(".offer-timer").forEach((el) => {
-            const diff = Number(el.dataset.end) - Date.now();
-            if (diff <= 0) { el.classList.remove("offer-timer"); el.style.display = "none"; expired = true; return; }
-            const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000),
-                  m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
-            const p = (n) => String(n).padStart(2, "0");
-            el.querySelector(".t-d").style.display = d > 0 ? "" : "none";
-            el.querySelector(".t-d b").textContent = p(d);
-            el.querySelector(".h").textContent = p(h);
-            el.querySelector(".m").textContent = p(m);
-            el.querySelector(".s").textContent = p(s);
-          });
-          if (expired) refresh();
-        }
-
-        function openOffers(list) {
-          if (!list || !list.length) return;
-          ensureDom();
-          openList = list;
-          document.getElementById("offer-track").innerHTML = list.map(slideHTML).join("");
-          document.getElementById("offer-dots").innerHTML = list.length > 1 ? list.map((o, i) => '<i data-i="' + i + '"></i>').join("") : "";
-          list.forEach(markSeen);
-          const ov = document.getElementById("offer-overlay");
-          ov.classList.add("show");
-          document.body.style.overflow = "hidden";
-          requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("in")));
-          go(0);
-          tick();
-          clearInterval(tickTimer);
-          tickTimer = setInterval(tick, 1000);
-        }
-
-        function closeOffers() {
-          const ov = document.getElementById("offer-overlay");
-          if (!ov || !ov.classList.contains("show")) return;
-          ov.classList.remove("in");
-          document.body.style.overflow = "";
-          clearInterval(tickTimer);
-          setTimeout(() => { if (!ov.classList.contains("in")) ov.classList.remove("show"); }, 380);
-        }
-
-        function goToOffer(o) {
-          closeOffers();
-          if (!o) return;
+        function scrollToOfferTarget(o) {
           let target = null;
           if (o.scope === "categories" && (o.categories || []).length) target = document.getElementById("sec-" + o.categories[0]);
           else if (o.scope === "products" && (o.productIds || []).length) {
@@ -4911,13 +4764,202 @@ function trackOrder(orderId) {
             if (p) target = document.getElementById("sec-" + p.category);
           }
           const y = target ? target.getBoundingClientRect().top + window.pageYOffset - 180 : 0;
-          setTimeout(() => window.scrollTo({ top: Math.max(0, y), behavior: "smooth" }), 300);
+          setTimeout(() => window.scrollTo({ top: Math.max(0, y), behavior: "smooth" }), 260);
+        }
+
+        function chipsHTML(s) {
+          const parts = [];
+          if (s.end) parts.push('<span class="ofc-chip ofc-chip-t">' + ICO.clock + '<b class="ofc-tm" data-end="' + s.end + '"></b></span>');
+          (s.chips || []).forEach((c) => {
+            const ltr = c && typeof c === "object" && c.ltr;
+            const txt = c && typeof c === "object" ? c.t : c;
+            parts.push('<span class="ofc-chip"' + (ltr ? ' dir="ltr"' : "") + ">" + esc(txt) + "</span>");
+          });
+          return parts.length ? '<div class="ofc-chips">' + parts.join("") + "</div>" : "";
+        }
+        function slideHTML(s) {
+          const cta = '<button type="button" class="ofc-cta' + (s.quiet ? " ofc-cta-q" : "") + '">' + esc(s.cta) + "</button>";
+          if (s.image) {
+            return '<div class="ofc-slide ofc-hero-slide">' +
+              '<div class="ofc-hero' + (s.fit ? " ofc-hero-fit" : "") + '"><img src="' + esc(s.image) + '" alt=""><span class="ofc-scrim"></span></div>' +
+              '<div class="ofc-body"><h2 class="ofc-title">' + titleHTML(s.title) + "</h2>" +
+              (s.message ? '<p class="ofc-msg">' + esc(s.message) + "</p>" : "") +
+              chipsHTML(s) + cta + "</div></div>";
+          }
+          return '<div class="ofc-slide ofc-compact">' +
+            '<div class="ofc-head"><span class="ofc-mark">' + (ICO[s.icon] || ICO.percent) + "</span>" +
+            '<h2 class="ofc-title">' + titleHTML(s.title) + "</h2></div>" +
+            (s.message ? '<p class="ofc-msg">' + esc(s.message) + "</p>" : "") +
+            chipsHTML(s) + cta + "</div>";
+        }
+
+        function ensureDom() {
+          if (document.getElementById("ofc-overlay")) return;
+          const ov = document.createElement("div");
+          ov.id = "ofc-overlay";
+          ov.className = "ofc-ov";
+          ov.innerHTML =
+            '<div class="ofc-wrap">' +
+              '<div class="ofc-card" role="dialog" aria-modal="true">' +
+                '<span class="ofc-pill" id="ofc-pill"></span>' +
+                '<button type="button" class="ofc-x" id="ofc-x" aria-label="' + L("إغلاق", "Close") + '">' + ICO.x + "</button>" +
+                '<div class="ofc-stage" id="ofc-stage"></div>' +
+              "</div>" +
+              '<div class="ofc-pager" id="ofc-pager">' +
+                '<button type="button" class="ofc-nav" data-nav="-1" aria-label="' + L("السابق", "Previous") + '">' + ICO.chevR + "</button>" +
+                '<div class="ofc-dots" id="ofc-dots"></div>' +
+                '<button type="button" class="ofc-nav" data-nav="1" aria-label="' + L("التالي", "Next") + '">' + ICO.chevL + "</button>" +
+              "</div>" +
+            "</div>";
+          document.body.appendChild(ov);
+
+          if (!document.getElementById("offer-fab")) {
+            const fab = document.createElement("button");
+            fab.type = "button";
+            fab.id = "offer-fab";
+            fab.className = "offer-fab";
+            fab.innerHTML = '<i class="fas fa-fire"></i> ' + L("العروض", "Offers");
+            fab.onclick = function () { openPopup(window.__popupList || [], 0); };
+            document.body.appendChild(fab);
+          }
+
+          ov.addEventListener("click", function (e) {
+            if (e.target === ov || e.target.closest("#ofc-x")) return closePopup();
+            const nav = e.target.closest("[data-nav]");
+            if (nav) { stopAuto(); go(idx + Number(nav.getAttribute("data-nav"))); return; }
+            const dot = e.target.closest("#ofc-dots i");
+            if (dot) { stopAuto(); go(Number(dot.getAttribute("data-i"))); return; }
+            if (e.target.closest(".ofc-cta")) {
+              const s = slides[idx];
+              closePopup();
+              if (s && s.onCta) setTimeout(s.onCta, 260);
+            }
+          });
+          ["touchstart", "pointerdown", "wheel"].forEach(function (ev) {
+            ov.addEventListener(ev, stopAuto, { passive: true });
+          });
+          const card = ov.querySelector(".ofc-card");
+          card.addEventListener("touchstart", function (e) { touchX = e.touches[0].clientX; }, { passive: true });
+          card.addEventListener("touchend", function (e) {
+            if (touchX === null) return;
+            const dx = e.changedTouches[0].clientX - touchX;
+            touchX = null;
+            if (Math.abs(dx) > 46) go(idx + (dx < 0 ? 1 : -1));
+          }, { passive: true });
+          document.addEventListener("keydown", function (e) {
+            if (opened && e.key === "Escape") closePopup();
+          });
+        }
+
+        function paint() {
+          const s = slides[idx];
+          if (!s) return;
+          const stage = document.getElementById("ofc-stage");
+          const card = document.querySelector("#ofc-overlay .ofc-card");
+          const prev = stage.querySelector(".ofc-layer:not(.leave)");
+          if (!stage.style.height) stage.style.height = stage.getBoundingClientRect().height + "px";
+          const layer = document.createElement("div");
+          layer.className = "ofc-layer";
+          layer.innerHTML = slideHTML(s);
+          stage.appendChild(layer);
+          const inner = layer.firstChild;
+          inner.classList.add("enter");
+          void inner.offsetHeight;
+          stage.style.height = inner.getBoundingClientRect().height + "px";
+          requestAnimationFrame(function () { inner.classList.remove("enter"); });
+          if (prev) {
+            prev.classList.add("leave");
+            setTimeout(function () { if (prev.parentNode) prev.remove(); }, 480);
+          }
+          document.getElementById("ofc-pill").textContent = s.pill;
+          card.classList.toggle("on-hero", !!s.image);
+          Array.prototype.forEach.call(document.querySelectorAll("#ofc-dots i"), function (d, k) { d.classList.toggle("on", k === idx); });
+          const prevBtn = document.querySelector('#ofc-pager [data-nav="-1"]');
+          const nextBtn = document.querySelector('#ofc-pager [data-nav="1"]');
+          if (prevBtn) prevBtn.disabled = idx <= 0;
+          if (nextBtn) nextBtn.disabled = idx >= slides.length - 1;
+          startTick();
+          armAuto();
+        }
+
+        function go(i) {
+          if (!slides.length) return;
+          i = Math.max(0, Math.min(slides.length - 1, i));
+          if (i === idx && document.querySelector("#ofc-stage .ofc-layer:not(.leave)")) return;
+          idx = i;
+          paint();
+        }
+
+        function stopAuto() { stopped = true; clearTimeout(autoTimer); }
+        function armAuto() {
+          clearTimeout(autoTimer);
+          if (stopped || slides.length < 2) return;
+          autoTimer = setTimeout(function () {
+            if (!opened) return;
+            if (idx < slides.length - 1) go(idx + 1);
+          }, 6000);
+        }
+
+        function fmtLeft(diff) {
+          const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000),
+                m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
+          const p = (n) => String(n).padStart(2, "0");
+          if (d > 0) return isEn() ? d + "d " + p(h) + "h" : d + " يوم " + p(h) + " س";
+          return p(h) + ":" + p(m) + ":" + p(s);
+        }
+        function startTick() {
+          clearInterval(tickTimer);
+          const run = function () {
+            document.querySelectorAll("#ofc-overlay .ofc-tm").forEach(function (el) {
+              const diff = Number(el.getAttribute("data-end")) - Date.now();
+              if (diff <= 0) { const c = el.closest(".ofc-chip"); if (c) c.style.display = "none"; return; }
+              el.textContent = fmtLeft(diff);
+            });
+          };
+          run();
+          tickTimer = setInterval(run, 1000);
+        }
+
+        function openPopup(list, startAt) {
+          ensureDom();
+          slides = (list || []).slice();
+          if (!slides.length) return;
+          idx = Math.max(0, Math.min(slides.length - 1, startAt || 0));
+          stopped = false;
+          const ov = document.getElementById("ofc-overlay");
+          const stage = document.getElementById("ofc-stage");
+          stage.innerHTML = "";
+          stage.style.height = "";
+          document.getElementById("ofc-dots").innerHTML = slides.length > 1
+            ? slides.map((s, i) => '<i data-i="' + i + '"></i>').join("") : "";
+          document.getElementById("ofc-pager").classList.toggle("one", slides.length < 2);
+          slides.forEach(function (s) {
+            try { s.mark(); } catch (e) {}
+            if (s.image) { const im = new Image(); im.src = s.image; }
+          });
+          ov.classList.add("show");
+          document.body.style.overflow = "hidden";
+          opened = true;
+          paint();
+          requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add("in"); }); });
+        }
+
+        function closePopup() {
+          const ov = document.getElementById("ofc-overlay");
+          if (!ov || !ov.classList.contains("show")) return;
+          opened = false;
+          stopAuto();
+          clearInterval(tickTimer);
+          ov.classList.remove("in");
+          document.body.style.overflow = "";
+          setTimeout(function () { if (!ov.classList.contains("in")) ov.classList.remove("show"); }, 360);
         }
 
         function refresh() {
           if (window.__rawMenu && typeof renderMenu === "function") renderMenu(window.__rawMenu);
           window.initOffersPopup();
         }
+        let expiryTimer = null;
         function scheduleExpiry() {
           clearTimeout(expiryTimer);
           const n = Date.now();
@@ -4931,27 +4973,52 @@ function trackOrder(orderId) {
 
         window.initOffersPopup = function () {
           ensureDom();
-          const list = activeOffers().filter((o) => o.showPopup !== false);
-          const first = !window.__offersInit;
-          const known = window.__knownOfferIds || [];
-          window.__offersInit = true;
+          const list = [];
+          activeOffers().forEach((o) => { if (o.showPopup !== false) list.push(offerSlide(o)); });
+          const pz = pizzaSlide();
+          if (pz) list.push(pz);
+          const an = announcementSlide();
+          if (an) list.push(an);
           window.__popupList = list;
-          window.__knownOfferIds = list.map((o) => o.id);
 
           const fab = document.getElementById("offer-fab");
-          if (list.length) {
-            const th = THEMES.indexOf(list[0].theme) > -1 ? list[0].theme : "gold";
+          const shown = activeOffers().filter((o) => o.showPopup !== false);
+          if (shown.length) {
+            const th = THEMES.indexOf(shown[0].theme) > -1 ? shown[0].theme : "gold";
             fab.className = "offer-fab visible oc-" + th;
-            fab.style.cssText = ocStyle(list[0]);
+            fab.style.cssText = ocStyle(shown[0]);
           } else {
             fab.className = "offer-fab";
-            closeOffers();
+            if (!list.length) closePopup();
           }
 
-          const fresh = list.filter((o) => !wasSeen(o) && (first || known.indexOf(o.id) === -1));
-          if (fresh.length) setTimeout(() => openOffers(fresh), first ? 700 : 300);
+          const firstRun = !window.__ofcInit;
+          window.__ofcInit = true;
+          const known = window.__ofcKnown || [];
+          const fresh = list.filter((s) => !s.seen);
+          const toOpen = firstRun ? fresh : fresh.filter((s) => known.indexOf(s.key) === -1);
+          window.__ofcKnown = list.map((s) => s.key);
+          if (toOpen.length) setTimeout(function () { openPopup(toOpen, 0); }, firstRun ? 700 : 300);
           scheduleExpiry();
         };
+
+        window.addEventListener("imenu-lang-changed", function () {
+          if (!opened) return;
+          const cur = slides[idx];
+          if (!cur) return;
+          const keep = idx;
+          window.initOffersPopup();
+          const again = (window.__popupList || []);
+          const match = again.find((s) => s.key === cur.key);
+          if (match) { slides = again; idx = Math.max(0, again.indexOf(match)); }
+          else { slides = again; idx = Math.max(0, Math.min(again.length - 1, keep)); }
+          if (!slides.length) { closePopup(); return; }
+          document.getElementById("ofc-stage").innerHTML = "";
+          document.getElementById("ofc-stage").style.height = "";
+          document.getElementById("ofc-dots").innerHTML = slides.length > 1 ? slides.map((s, i) => '<i data-i="' + i + '"></i>').join("") : "";
+          document.getElementById("ofc-pager").classList.toggle("one", slides.length < 2);
+          paint();
+        });
       })();
 
       // ===== عرض البيتزا (٢+١): مفتاح واحد في الداشبورد بيشغّل الباند والبوب أب مع بعض =====
@@ -5028,33 +5095,6 @@ function trackOrder(orderId) {
           var y = el.getBoundingClientRect().top + window.pageYOffset - 140;
           window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
         }
-        function openCard(cfg) {
-          if (document.getElementById("pz-pop")) return;
-          var pop = document.createElement("div");
-          pop.className = "pz-pop";
-          pop.id = "pz-pop";
-          pop.innerHTML =
-            '<div class="pz-card" role="dialog" aria-modal="true">' +
-              '<button type="button" class="pz-x" aria-label="إغلاق">×</button>' +
-              '<div class="pz-stick"><span>مجاناً</span></div>' +
-              '<img class="pz-art" src="/assets/img/offer-pizza-2plus1.png" alt="">' +
-              '<span class="pz-stamp"><span>' + esc2(cfg.nums) + '</span></span>' +
-              '<div class="pz-h">' + esc2(cfg.title) + '</div>' +
-              '<div class="pz-s">' + esc2(cfg.message) + '</div>' +
-              '<button type="button" class="pz-btn">' + esc2(cfg.button) + '</button>' +
-            '</div>';
-          document.body.appendChild(pop);
-          requestAnimationFrame(function () { pop.classList.add("show"); });
-          function close() {
-            try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) {}
-            pop.classList.remove("show");
-            setTimeout(function () { if (pop.parentNode) pop.remove(); }, 200);
-          }
-          pop.addEventListener("click", function (e) { if (e.target === pop) close(); });
-          pop.querySelector(".pz-x").addEventListener("click", close);
-          pop.querySelector(".pz-btn").addEventListener("click", function () { close(); scrollToOffer(cfg); });
-          document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
-        }
         // الهدية حقيقية: نفس قاعدة السيرفر، فالعميل يشوفها في السلة والطلب بيحفظها.
         function giftOf() {
           var none = { amount: 0, count: 0, label: "هدية عرض البيتزا" };
@@ -5082,13 +5122,12 @@ function trackOrder(orderId) {
           return { amount: amount, count: freeCount, label: "هدية عرض البيتزا" };
         }
         window.pizzaOfferGift = giftOf;
+        window.pizzaScrollTo = scrollToOffer;
         window.initPizzaOffer = function (restaurant) {
           var cfg = cfgOf(restaurant);
+          window.__pizzaCfg = cfg || null;
           if (!cfg) return;
           renderBand(cfg);
-          var seen = false;
-          try { seen = sessionStorage.getItem(SEEN_KEY) === "1"; } catch (e) {}
-          if (!seen) setTimeout(function () { openCard(cfg); }, 700);
         };
       })();
     </script>
