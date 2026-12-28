@@ -1468,6 +1468,8 @@ function sanitizeOfferBgImages(o) {
 
   return {
     ...o,
+    // Optional hero photo for the unified offer card. Empty means the compact card.
+    image: (typeof o.image === "string" && /^https?:\/\//i.test(o.image.trim())) ? o.image.trim() : "",
     heroText: typeof o.heroText === "string" ? o.heroText.slice(0, 80) : "",
     colorA: colorA && colorB ? colorA : "",
     colorB: colorA && colorB ? colorB : "",
