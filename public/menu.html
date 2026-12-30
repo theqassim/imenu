@@ -3303,8 +3303,10 @@
             if (restaurant.customUI) {
               applyTheme(restaurant.customUI);
             }
+            // The served HTML already carries the venue's Arabic name; keep the same name
+            // once the menu is drawn, instead of switching back to the Latin one.
             document.getElementById("res-name").innerText =
-              restaurant.restaurantName;
+              window.__displayName || restaurant.restaurantName;
             restaurantId = restaurant._id;
             window.__restaurant = restaurant;
             applyNewDesign();

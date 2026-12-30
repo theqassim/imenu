@@ -3438,6 +3438,7 @@ app.get("/menu/:slug", async (req, res) => {
         // The h1 was a literal "..." until the browser filled it in.
         html = html.replace(/(<h1 class="res-name" id="res-name">)[\s\S]*?(<\/h1>)/i, `$1${escHtml(seo.nameAr)}$2`);
         html = html.replace(/(<div class="container" id="menu-container">)/i, `$1\n${seo.bodyHtml}`);
+        html = html.replace(/<\/body>/i, `<script>window.__displayName = ${JSON.stringify(seo.nameAr).replace(/</g, "\\u003c")};</script>\n</body>`);
       }
     }
     res.set("Cache-Control", "public, max-age=300");
