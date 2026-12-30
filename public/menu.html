@@ -3482,18 +3482,23 @@
           if (NEW_DESIGN) sectionHTML += '<div class="nd-items">';
           items.forEach((p) => {
             const isSoldOut = p.soldOut === true;
+            const suggestOn = !!(window.__restaurant && window.__restaurant.customUI && window.__restaurant.customUI.suggestions && window.__restaurant.customUI.suggestions.online === true);
             const imgHTML =
               p.image && p.image !== ""
-                ? `<img src="${p.image}" class="prod-img" ${isSoldOut ? "" : `onclick="event.stopPropagation();openProductSheet('${p._id}')"`} loading="lazy">`
+                ? `<img src="${p.image}" class="prod-img" ${isSoldOut ? "" : (suggestOn ? `onclick="event.stopPropagation();openProductSheet('${p._id}')"` : `onclick="addToCart('${p._id}')"`)} loading="lazy">`
                 : "";
 
             const hasDiscount =
               p.oldPrice && Number(p.oldPrice) > Number(p.price);
 
-const clickableAction = !isSoldOut ? `onclick="openProductSheet('${p._id}')"` : "";
+const clickableAction = !isSoldOut
+  ? (suggestOn
+      ? `onclick="openProductSheet('${p._id}')"`
+      : ((p.sizes && p.sizes.length) ? `onclick="showSizeSelectionModal(JSON.parse(decodeURIComponent('${encodeURIComponent(JSON.stringify(p))}')))"` : ""))
+  : "";
 
                     sectionHTML += `
-                        <div class="prod-card${isSoldOut ? " is-soldout" : ""}" data-name="${p.name.ar}" ${clickableAction} style="${!isSoldOut ? 'cursor:pointer;' : ''}">
+                        <div class="prod-card${isSoldOut ? " is-soldout" : ""}" data-name="${p.name.ar}" ${clickableAction} style="${!isSoldOut && (suggestOn || (p.sizes && p.sizes.length)) ? 'cursor:pointer;' : ''}">
 
 
                             ${imgHTML}
