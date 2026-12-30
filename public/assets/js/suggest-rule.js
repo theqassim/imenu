@@ -195,6 +195,8 @@
         var tags = normalizeTags(p.tags);
         if (tags.role !== role) continue;
         if (addedTags.type && tags.type === addedTags.type) continue;
+        // One row per product id, even if the payload ever repeats a product.
+        if (out.some(function (q) { return String(q._id) === String(p._id); })) continue;
         // "تومية" and "تومية سبايسي" are the same idea twice; offer one of them.
         if (out.some(function (q) { return similarName(nameAr(q), nameAr(p)); })) continue;
         out.push(p);
