@@ -33,7 +33,7 @@ test("a main dish offers sides and drinks, never its own type, never sold-out or
   assert.ok(!ids.includes("p2"), "same type (chicken) is never suggested");
   assert.ok(!ids.includes("p6"), "unavailable item is skipped");
   assert.ok(!ids.includes("p7"), "sold-out item is skipped");
-  assert.deepEqual(ids, ["p3", "p4", "p5"]);
+  assert.deepEqual(ids.slice().sort(), ["p3", "p4", "p5"]);
   assert.ok(ids.length <= RULE.MAX_SUGGESTIONS);
 });
 
@@ -44,7 +44,7 @@ test("items already in the cart are not offered again", () => {
 
 test("adding a side leads to drinks only, adding a drink leads to sides only", () => {
   assert.deepEqual(RULE.suggest({ products: menu, itemId: "p3", cartIds: [] }).map((p) => p._id), ["p5"]);
-  const fromDrink = RULE.suggest({ products: menu, itemId: "p5", cartIds: [] }).map((p) => p._id);
+  const fromDrink = RULE.suggest({ products: menu, itemId: "p5", cartIds: [] }).map((p) => p._id).sort();
   assert.deepEqual(fromDrink, ["p3", "p4"]);
 });
 
@@ -55,12 +55,45 @@ test("two names that contain one another are offered once", () => {
     { _id: "s2", name: { ar: "تومية سبايسي" }, price: 15, tags: { type: "veg", role: "side" } },
     { _id: "s3", name: { ar: "تبولة" }, price: 75, tags: { type: "veg", role: "side" } },
   ];
-  assert.deepEqual(RULE.suggest({ products: dupes, itemId: "m1", cartIds: [] }).map((p) => p._id), ["s1", "s3"]);
+  assert.deepEqual(RULE.suggest({ products: dupes, itemId: "m1", cartIds: [] }).map((p) => p._id).sort(), ["s1", "s3"]);
 });
 
 test("a product repeated in the payload is offered once", () => {
   const repeated = [menu[0], menu[0], menu[2], menu[2], menu[4]];
-  assert.deepEqual(RULE.suggest({ products: repeated, itemId: "p1", cartIds: [] }).map((p) => p._id), ["p3", "p5"]);
+  assert.deepEqual(RULE.suggest({ products: repeated, itemId: "p1", cartIds: [] }).map((p) => p._id).sort(), ["p3", "p5"]);
+});
+
+test("one visitor gets a stable answer, two visitors can differ", () => {
+  const again = (seed) => RULE.suggest({ products: menu, itemId: "p1", cartIds: [], seed }).map((p) => p._id).join(",");
+  assert.equal(again("visitor-a"), again("visitor-a"));
+  const seen = new Set(["a", "b", "c", "d", "e", "f", "g", "h"].map(again));
+  assert.ok(seen.size > 1, "different visitors should not all get the same list");
+});
+
+test("what the venue sells leads, and equal sellers rotate between visitors", () => {
+  const wide = [
+    { _id: "m", name: { ar: "فرخة" }, price: 100, tags: { type: "chicken", role: "main" } },
+    { _id: "s1", name: { ar: "سلطة" }, price: 20, tags: { type: "veg", role: "side" } },
+    { _id: "s2", name: { ar: "تبولة" }, price: 25, tags: { type: "veg", role: "side" } },
+    { _id: "s3", name: { ar: "فتوش" }, price: 30, tags: { type: "veg", role: "side" } },
+    { _id: "s4", name: { ar: "بطاطس" }, price: 15, tags: { type: "veg", role: "side" } },
+    { _id: "d1", name: { ar: "بيبسي" }, price: 10, tags: { type: "drinks", role: "drink" } },
+  ];
+  const popularity = { s3: 40, s2: 3, s1: 3, s4: 3 };
+  for (const seed of ["a", "b", "c", "d", "e", "f"]) {
+    const ids = RULE.suggest({ products: wide, itemId: "m", cartIds: [], seed, popularity }).map((p) => p._id);
+    assert.equal(ids[0], "s3", "the best seller leads for every visitor");
+    assert.ok(ids.includes("d1"), "a drink still makes the list");
+    assert.ok(ids.length <= 3);
+  }
+  const seconds = new Set(["a", "b", "c", "d", "e", "f", "g", "h"].map((seed) =>
+    RULE.suggest({ products: wide, itemId: "m", cartIds: [], seed, popularity }).map((p) => p._id)[1]));
+  assert.ok(seconds.size > 1, "items that sell the same rotate between visitors");
+});
+
+test("no order history still gives two or three sensible picks", () => {
+  const ids = RULE.suggest({ products: menu, itemId: "p1", cartIds: [], seed: "x", popularity: null }).map((p) => p._id);
+  assert.ok(ids.length >= 2 && ids.length <= 3);
 });
 
 test("untagged item, unknown item and empty menu produce nothing", () => {
