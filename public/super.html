@@ -1164,6 +1164,10 @@
                                             <i class="fas fa-download"></i>
                                         </button>
 
+                                        <button class="action-btn" style="background:rgba(16, 185, 129, 0.18); color:#34d399; border:1px solid rgba(16, 185, 129, 0.3)" onclick="sugFlagsPrompt('${r._id}', '${String(r.restaurantName || "").replace(/'/g, "")}')" title="اقتراحات تكمّل الطلب">
+                                            <i class="fas fa-wand-magic-sparkles"></i>
+                                        </button>
+
                                         <button class="action-btn" style="background:rgba(239, 68, 68, 0.2); color:#f87171; border:1px solid rgba(239, 68, 68, 0.3)" onclick="deleteRestaurant('${r._id}')">
                                             <i class="fas fa-trash"></i>
                                         </button>
@@ -1174,6 +1178,45 @@
                     });
                 }
             } catch (e) { console.error("خطأ في تحميل المطاعم:", e); }
+        }
+
+        // اقتراحات تكمّل الطلب: مفتاح لكل سطح (منيو أونلاين / كاشير)، الافتراضي مقفول.
+        async function sugFlagsPrompt(id, name) {
+            Swal.showLoading();
+            let s = {};
+            try {
+                const res = await fetch('/api/v1/restaurants', { headers: { 'Authorization': `Bearer ${token}` } });
+                const data = await res.json();
+                const list = (data && data.data && (data.data.restaurants || data.data)) || [];
+                const r = list.find((x) => x._id === id) || {};
+                s = (r.customUI && r.customUI.suggestions) || {};
+            } catch (e) {}
+            Swal.close();
+            const { value: formValues } = await Swal.fire({
+                title: 'اقتراحات تكمّل الطلب',
+                html:
+                    `<div style="text-align:right;font-size:13px;font-weight:800;margin-bottom:12px;">${name || ''}</div>` +
+                    `<label style="display:flex;align-items:center;gap:10px;justify-content:flex-start;margin-bottom:10px;font-size:14px;"><input type="checkbox" id="sug-online" style="width:18px;height:18px;" ${s.online === true ? 'checked' : ''}> المنيو الأونلاين</label>` +
+                    `<label style="display:flex;align-items:center;gap:10px;justify-content:flex-start;font-size:14px;"><input type="checkbox" id="sug-cashier" style="width:18px;height:18px;" ${s.cashier === true ? 'checked' : ''}> الكاشير</label>`,
+                showCancelButton: true,
+                confirmButtonText: 'حفظ',
+                cancelButtonText: 'إلغاء',
+                preConfirm: () => ({
+                    online: document.getElementById('sug-online').checked,
+                    cashier: document.getElementById('sug-cashier').checked,
+                })
+            });
+            if (!formValues) return;
+            try {
+                const res = await fetch(`/api/v1/suggestions/flags/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify(formValues)
+                });
+                const d = await res.json();
+                if (res.ok) Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'اتحفظ', showConfirmButton: false, timer: 1800 });
+                else Swal.fire('خطأ', d.message || 'فشل الحفظ', 'error');
+            } catch (e) { Swal.fire('خطأ', 'فشل الاتصال بالسيرفر', 'error'); }
         }
 
         async function deleteRestaurant(id) {

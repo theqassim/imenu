@@ -17,6 +17,7 @@
     />
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="/socket.io/socket.io.js"></script>
+    <script src="/assets/js/suggest-rule.js"></script>
     <style>
       :root {
         --primary: #b78728;
@@ -435,6 +436,169 @@
         pointer-events: none;
         white-space: nowrap;
       }
+
+      /* ===== صفحة الصنف: تفاصيل + «بيتباع معاه» ===== */
+      .pd-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s ease;
+        z-index: 300;
+      }
+      .pd-backdrop.show { opacity: 1; pointer-events: auto; }
+      .pd-sheet {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-width: 600px;
+        margin: 0 auto;
+        background: var(--card-bg);
+        border-radius: 22px 22px 0 0;
+        box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+        z-index: 310;
+        max-height: 88vh;
+        overflow-y: auto;
+        font-family: var(--font);
+        transform: translateY(102%);
+        transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .pd-sheet.show { transform: translateY(0); }
+      .pd-head { position: relative; }
+      .pd-img {
+        width: 100%;
+        height: 168px;
+        object-fit: cover;
+        display: block;
+        background: var(--input-bg);
+      }
+      .pd-close {
+        position: absolute;
+        top: 10px;
+        inset-inline-start: 10px;
+        z-index: 3;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: none;
+        background: rgba(18, 18, 18, 0.6);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+      .pd-close svg { width: 12px; height: 12px; }
+      .pd-sheet.no-img .pd-close {
+        background: var(--input-bg);
+        color: var(--text-main);
+        border: 1px solid var(--border);
+      }
+      .pd-sheet.no-img .pd-body { padding-top: 46px; }
+      .pd-body { padding: 14px 16px 20px; }
+      .pd-name {
+        margin: 0 0 6px;
+        font-size: 18px;
+        font-weight: 800;
+        color: var(--text-main);
+      }
+      .pd-desc {
+        margin: 0 0 10px;
+        font-size: 12.5px;
+        line-height: 1.7;
+        color: var(--text-sub);
+      }
+      .pd-price {
+        font-size: 15px;
+        font-weight: 800;
+        color: var(--prod-price-color);
+        margin-bottom: 14px;
+      }
+      .pd-add {
+        width: 100%;
+        border: none;
+        border-radius: 14px;
+        background: var(--primary);
+        color: #fff;
+        font-family: var(--font);
+        font-size: 15px;
+        font-weight: 800;
+        padding: 14px;
+        cursor: pointer;
+        margin-top: 14px;
+      }
+      .sg-block { border-top: 1px dashed var(--border); padding-top: 12px; }
+      .sg-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .sg-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: var(--text-main);
+      }
+      .sg-title svg { width: 14px; height: 14px; color: var(--primary); }
+      .sg-row { display: flex; flex-direction: column; gap: 8px; }
+      .sg-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--bg-color);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 11px 12px;
+      }
+      .sg-thumb {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        object-fit: cover;
+        flex: 0 0 auto;
+        background: var(--input-bg);
+      }
+      .sg-name {
+        flex: 1;
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--text-main);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .sg-price {
+        margin-inline-start: auto;
+        flex: 0 0 auto;
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--prod-price-color);
+        white-space: nowrap;
+      }
+      .sg-add {
+        flex: 0 0 auto;
+        width: 34px;
+        height: 34px;
+        border: none;
+        border-radius: 11px;
+        background: var(--primary);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+      .sg-add svg { width: 12px; height: 12px; }
+      .sg-row { gap: 10px; }
 
       .cart-bar {
         position: fixed;
@@ -2503,6 +2667,31 @@
     </div>
 
     </div>
+
+    <div class="pd-backdrop" id="pd-backdrop" onclick="closeProductSheet()"></div>
+    <div class="pd-sheet" id="pd-sheet" role="dialog" aria-modal="true" aria-labelledby="pd-name">
+      <div class="pd-head">
+        <button type="button" class="pd-close" onclick="closeProductSheet()" aria-label="إغلاق">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+        <img class="pd-img" id="pd-img" alt="" style="display:none">
+      </div>
+      <div class="pd-body">
+        <h3 class="pd-name" id="pd-name"></h3>
+        <p class="pd-desc" id="pd-desc" style="display:none"></p>
+        <div class="pd-price" id="pd-price"></div>
+        <div class="sg-block" id="pd-suggest" style="display:none">
+          <div class="sg-head">
+            <span class="sg-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>
+              <span id="sg-title-text">ممكن تاخد معاه</span>
+            </span>
+          </div>
+          <div class="sg-row" id="sg-row"></div>
+        </div>
+        <button type="button" class="pd-add" id="pd-add"></button>
+      </div>
+    </div>
     <div class="modal-overlay" id="modal-overlay" onclick="closeCart()"></div>
     <div class="cart-modal" id="cart-modal">
       <div class="cart-header">
@@ -3094,6 +3283,7 @@
 
           if (data.status === "success") {
             const restaurant = data.data.restaurant;
+            window.__popularity = (data.data && data.data.popularity) || null;
             const isExpired =
               restaurant.owner?.subscriptionExpires &&
               new Date() > new Date(restaurant.owner.subscriptionExpires);
@@ -3292,18 +3482,23 @@
           if (NEW_DESIGN) sectionHTML += '<div class="nd-items">';
           items.forEach((p) => {
             const isSoldOut = p.soldOut === true;
+            const suggestOn = !!(window.__restaurant && window.__restaurant.customUI && window.__restaurant.customUI.suggestions && window.__restaurant.customUI.suggestions.online === true);
             const imgHTML =
               p.image && p.image !== ""
-                ? `<img src="${p.image}" class="prod-img" ${isSoldOut ? "" : `onclick="addToCart('${p._id}')"`} loading="lazy">`
+                ? `<img src="${p.image}" class="prod-img" ${isSoldOut ? "" : (suggestOn ? `onclick="event.stopPropagation();openProductSheet('${p._id}')"` : `onclick="addToCart('${p._id}')"`)} loading="lazy">`
                 : "";
 
             const hasDiscount =
               p.oldPrice && Number(p.oldPrice) > Number(p.price);
 
-const clickableAction = (!isSoldOut && p.sizes && p.sizes.length > 0) ? `onclick="showSizeSelectionModal(JSON.parse(decodeURIComponent('${encodeURIComponent(JSON.stringify(p))}')))"` : "";
+const clickableAction = !isSoldOut
+  ? (suggestOn
+      ? `onclick="openProductSheet('${p._id}')"`
+      : ((p.sizes && p.sizes.length) ? `onclick="showSizeSelectionModal(JSON.parse(decodeURIComponent('${encodeURIComponent(JSON.stringify(p))}')))"` : ""))
+  : "";
 
                     sectionHTML += `
-                        <div class="prod-card${isSoldOut ? " is-soldout" : ""}" data-name="${p.name.ar}" ${clickableAction} style="${!isSoldOut && p.sizes && p.sizes.length > 0 ? 'cursor:pointer;' : ''}">
+                        <div class="prod-card${isSoldOut ? " is-soldout" : ""}" data-name="${p.name.ar}" ${clickableAction} style="${!isSoldOut && (suggestOn || (p.sizes && p.sizes.length)) ? 'cursor:pointer;' : ''}">
 
 
                             ${imgHTML}
@@ -5129,6 +5324,129 @@ function trackOrder(orderId) {
           if (!cfg) return;
           renderBand(cfg);
         };
+      })();
+
+      // ===== صفحة الصنف: تفاصيل + بلوك «بيتباع معاه» =====
+      // الوسوم محفوظة على الصنف نفسه، والقاعدة في /assets/js/suggest-rule.js — نفس الملف اللي على السيرفر.
+      (function () {
+        function R() { return window.SuggestRule || null; }
+        function el(id) { return document.getElementById(id); }
+        function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+        function enabled() {
+          var s = window.__restaurant && window.__restaurant.customUI && window.__restaurant.customUI.suggestions;
+          return !!(s && s.online === true);
+        }
+        function canOrder() { return storeSettings.mode !== "view_only"; }
+        // One seed per visitor session: the same person sees the same suggestions while browsing,
+        // two visitors usually see different ones.
+        function visitorSeed() {
+          try {
+            var k = "imenu_suggest_seed";
+            var v = sessionStorage.getItem(k);
+            if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem(k, v); }
+            return v;
+          } catch (e) { return "guest"; }
+        }
+        function cartIds() {
+          var out = [];
+          for (var k in cart) { if (Object.prototype.hasOwnProperty.call(cart, k) && cart[k] && cart[k]._id) out.push(String(cart[k]._id)); }
+          return out;
+        }
+        function findProduct(id) {
+          var menu = Array.isArray(window.__rawMenu) ? window.__rawMenu : (typeof productsData !== "undefined" && Array.isArray(productsData) ? productsData : []);
+          for (var i = 0; i < menu.length; i++) if (menu[i] && String(menu[i]._id) === String(id)) return menu[i];
+          return null;
+        }
+
+        // البلوك الوحيد للاقتراحات: بيتنادى عليه في صفحة الصنف، قبل أي إضافة.
+        function renderSuggestions(product) {
+          var block = el("pd-suggest"), row = el("sg-row"), title = el("sg-title-text");
+          if (!block || !row || !title) return;
+          var rule = R();
+          if (!enabled() || !rule || !rule.isTagged(product)) { block.style.display = "none"; row.innerHTML = ""; return; }
+          var lang = isEn() ? "en" : "ar";
+          var menu = Array.isArray(window.__rawMenu) ? window.__rawMenu : [];
+          var items = rule.suggest({
+            products: menu,
+            itemId: String(product._id),
+            cartIds: cartIds(),
+            max: rule.MAX_SUGGESTIONS,
+            seed: visitorSeed(),
+            popularity: window.__popularity || null,
+          });
+          if (!items.length) { block.style.display = "none"; row.innerHTML = ""; return; }
+          title.textContent = lang === "en" ? "You might take with it" : "ممكن تاخد معاه";
+          row.innerHTML = "";
+          items.forEach(function (p) {
+            var card = document.createElement("div");
+            card.className = "sg-card";
+            var priceTxt = ((Array.isArray(p.sizes) && p.sizes.length) ? (lang === "en" ? "from " : "من ") : "") + rule.priceOf(p) + (lang === "en" ? " EGP" : " ج.م");
+            card.innerHTML =
+              (p.image ? '<img class="sg-thumb" src="' + esc(p.image) + '" alt="" loading="lazy">' : '') +
+              '<div class="sg-name">' + esc(pickName(p)) + '</div>' +
+              '<div class="sg-price">' + priceTxt + '</div>' +
+              (canOrder()
+                ? '<button type="button" class="sg-add" aria-label="' + (lang === "en" ? "Add" : "إضافة") + '">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
+                  '</button>'
+                : '');
+            var addBtn = card.querySelector(".sg-add");
+            if (addBtn) addBtn.onclick = function (e) {
+              e.stopPropagation();
+              addToCart(p._id);
+              setTimeout(function () { renderSuggestions(product); }, 80);
+            };
+            row.appendChild(card);
+          });
+          block.style.display = "block";
+        }
+
+        window.openProductSheet = function (id) {
+          var p = findProduct(id);
+          var sheet = el("pd-sheet"), back = el("pd-backdrop");
+          if (!p || !sheet || !back) return;
+          var lang = isEn() ? "en" : "ar";
+          var img = el("pd-img");
+          if (p.image) { img.src = p.image; img.style.display = "block"; sheet.classList.remove("no-img"); }
+          else { img.removeAttribute("src"); img.style.display = "none"; sheet.classList.add("no-img"); }
+          el("pd-name").textContent = pickName(p);
+          var desc = pickDesc(p);
+          var dEl = el("pd-desc");
+          if (desc) { dEl.textContent = desc; dEl.style.display = "block"; } else { dEl.textContent = ""; dEl.style.display = "none"; }
+          var sizes = Array.isArray(p.sizes) ? p.sizes : [];
+          if (sizes.length) {
+            var min = null;
+            sizes.forEach(function (s) { var v = Number(s && s.price); if (isFinite(v) && (min === null || v < min)) min = v; });
+            el("pd-price").textContent = (lang === "en" ? "From " : "يبدأ من ") + (min === null ? p.price : min) + (lang === "en" ? " EGP" : " ج.م");
+          } else {
+            el("pd-price").textContent = p.price + (lang === "en" ? " EGP" : " ج.م");
+          }
+          var addBtn = el("pd-add");
+          if (canOrder()) {
+            addBtn.style.display = "";
+            addBtn.textContent = lang === "en" ? "Add to cart" : "أضف للسلة";
+            addBtn.onclick = function () {
+              addToCart(p._id);
+              window.closeProductSheet();
+            };
+          } else {
+            addBtn.style.display = "none";
+            addBtn.onclick = null;
+          }
+          renderSuggestions(p);
+          back.classList.add("show");
+          sheet.classList.add("show");
+          document.body.style.overflow = "hidden";
+        };
+
+        window.closeProductSheet = function () {
+          var sheet = el("pd-sheet"), back = el("pd-backdrop");
+          if (sheet) sheet.classList.remove("show");
+          if (back) back.classList.remove("show");
+          document.body.style.overflow = "";
+        };
+
+        window.addEventListener("imenu-lang-changed", function () { window.closeProductSheet(); });
       })();
     </script>
   <script>

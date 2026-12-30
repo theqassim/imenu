@@ -25,7 +25,8 @@ function setup(method,path,opts={}) {
  const upload={single:()=>{return(req,res,next)=>{calls.push('multipart');return next();};}};
  const cloudinary={uploader:{upload_stream:(_o,cb)=>({end(buffer){uploads.push(buffer);if(opts.uploadError)return cb(new Error('upload failed'));cb(null,{secure_url:'https://example.invalid/test.png'});}})}};
  const start=src.indexOf(`app.${method}("${path}"`),end=src.indexOf('\n});',start)+4;assert.ok(start>=0);
- new Function('app','protect','restrictTo','supabase','productUpload','upload','cloudinary','checkRestaurantWriteAccess',src.slice(start,end))(app,protect,restrictTo,db,upload,upload,cloudinary,checkRestaurantWriteAccess);
+ const productTags=(v)=>{const t=require('../public/assets/js/suggest-rule').normalizeTags(v);return t.type||t.role?{type:t.type,role:t.role}:null;};
+ new Function('app','protect','restrictTo','supabase','productUpload','upload','cloudinary','checkRestaurantWriteAccess','productTags',src.slice(start,end))(app,protect,restrictTo,db,upload,upload,cloudinary,checkRestaurantWriteAccess,productTags);
  async function run(user,body={},file){const out={};const res={status(n){out.status=n;return this;},json(j){out.body=j;return this;}};const req={user,body,file,params:{slug:'own'},io:{to:()=>({emit(){}}),emit(){}}};let i=0;const pending=[];function next(){if(route[i]){const result=route[i++](req,res,next);if(result&&result.then)pending.push(result);return result;}}next();for(let n=0;n<pending.length;n++)await pending[n];return {out,writes,uploads,calls};}
  return {run,restaurants,writes,uploads};
 }

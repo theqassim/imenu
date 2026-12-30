@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { runMigrations } = require("../schema-migrations");
+const { runMigrations, STEPS } = require("../schema-migrations");
 
 test("migrations are additive and idempotent statements", async () => {
   const seen = [];
@@ -14,7 +14,7 @@ test("migrations are additive and idempotent statements", async () => {
 test("a DDL failure is logged and never thrown; no pool is a no-op", async () => {
   const errs = [];
   const r = await runMigrations({ query: async () => { throw new Error("permission denied"); } }, { log() {}, error: (m) => errs.push(m) });
-  assert.strictEqual(r.failed.length, 3);
+  assert.strictEqual(r.failed.length, STEPS.length);
   assert.ok(errs[0].includes("permission denied"));
   assert.deepStrictEqual(await runMigrations(null), { applied: [], failed: [] });
 });
