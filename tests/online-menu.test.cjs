@@ -117,7 +117,7 @@ test("customer menu renders the ribbon, blocks the size modal and the add button
   const src = fs.readFileSync(path.join(__dirname, "../public/menu.html"), "utf8");
   assert.match(src, /is-soldout/);
   assert.match(src, /soldout-ribbon/);
-  assert.match(src, /const clickableAction = \(!isSoldOut &&/);
+  assert.match(src, /const clickableAction = !isSoldOut \?/);
   assert.match(src, /_sold\.soldOut === true/);
   assert.match(src, /menu_soldout_updated/);
   assert.match(src, /code === "SOLD_OUT"/);
