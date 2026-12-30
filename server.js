@@ -1340,7 +1340,10 @@ app.get("/api/v1/restaurants/:slug", async (req, res) => {
       restaurant.customUI = pubUI;
     }
     ["accountingSettings","qrImage","qrName","printOrderNumber","hasStock","createdAt","businessType","isActive","reservationSettings"].forEach((k) => { delete restaurant[k]; });
-    res.status(200).json({ status: "success", data: { restaurant, menu, categories: categories || [], warning } });
+    // Suggest ranking: what this venue actually sells (cached per venue, empty when there is no history yet).
+    let popularity = {};
+    try { popularity = await require("./suggestions").popularityFor(supabase, restaurant._id); } catch (e) { popularity = {}; }
+    res.status(200).json({ status: "success", data: { restaurant, menu, categories: categories || [], warning, popularity } });
   } catch (err) {
     res.status(400).json({ message: err.message });
   }

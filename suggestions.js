@@ -27,6 +27,41 @@ function cleanName(p) {
   return (p.name && p.name.ar) || "";
 }
 
+// What the venue actually sells, from its own recent orders. Cached per venue so a busy
+// menu does not query orders on every page view; any failure just means "no data yet".
+const POP_CACHE = new Map();
+const POP_TTL_MS = 10 * 60 * 1000;
+const POP_ORDERS = 500;
+
+async function popularityFor(supabase, restaurantId) {
+  const now = Date.now();
+  const hit = POP_CACHE.get(String(restaurantId));
+  if (hit && now - hit.at < POP_TTL_MS) return hit.map;
+  let map = {};
+  try {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("items")
+      .eq("restaurant", restaurantId)
+      .order("createdAt", { ascending: false })
+      .limit(POP_ORDERS);
+    if (error) throw error;
+    (data || []).forEach((order) => {
+      const items = order && Array.isArray(order.items) ? order.items : [];
+      items.forEach((it) => {
+        const id = it && (it.productId || it._id || it.id);
+        if (typeof id !== "string" || !id) return;
+        const qty = Math.max(1, Math.floor(Number(it && it.qty) || 1));
+        map[id] = (map[id] || 0) + qty;
+      });
+    });
+  } catch (e) {
+    map = {};
+  }
+  POP_CACHE.set(String(restaurantId), { at: now, map });
+  return map;
+}
+
 function createSuggestions({ app, supabase, protect, restrictTo, writeCustomUI }) {
   const one = async (q) => { const { data, error } = await q; if (error && error.code !== "PGRST116") throw error; return data || null; };
 
@@ -58,7 +93,8 @@ function createSuggestions({ app, supabase, protect, restrictTo, writeCustomUI }
 
       const products = await getProducts(restaurant._id);
       const cartIds = String(req.query.in || "").split(",").map((s) => s.trim()).filter(Boolean);
-      const items = SUGGEST.suggest({ products, itemId: String(req.query.item || ""), cartIds }).map(publicItem);
+      const popularity = await popularityFor(supabase, restaurant._id);
+      const items = SUGGEST.suggest({ products, itemId: String(req.query.item || ""), cartIds, popularity, seed: String(req.query.v || "") }).map(publicItem);
       res.status(200).json({ status: "success", data: { enabled: true, items } });
     } catch (err) {
       res.status(400).json({ message: err.message });
@@ -212,4 +248,4 @@ function createSuggestions({ app, supabase, protect, restrictTo, writeCustomUI }
   });
 }
 
-module.exports = { createSuggestions, flagsOf };
+module.exports = { createSuggestions, flagsOf, popularityFor };
