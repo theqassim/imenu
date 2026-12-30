@@ -58,6 +58,11 @@ test("two names that contain one another are offered once", () => {
   assert.deepEqual(RULE.suggest({ products: dupes, itemId: "m1", cartIds: [] }).map((p) => p._id), ["s1", "s3"]);
 });
 
+test("a product repeated in the payload is offered once", () => {
+  const repeated = [menu[0], menu[0], menu[2], menu[2], menu[4]];
+  assert.deepEqual(RULE.suggest({ products: repeated, itemId: "p1", cartIds: [] }).map((p) => p._id), ["p3", "p5"]);
+});
+
 test("untagged item, unknown item and empty menu produce nothing", () => {
   assert.deepEqual(RULE.suggest({ products: menu, itemId: "p8", cartIds: [] }), []);
   assert.deepEqual(RULE.suggest({ products: menu, itemId: "nope", cartIds: [] }), []);
