@@ -214,6 +214,28 @@ app.use(/^\/simulator(?:\.html|\.js)?\/?$/i, (req, res) => {
   res.set("Cache-Control", "no-store");
   res.status(410).type("text/plain").send("This demo is no longer available.");
 });
+// The contact cards are drawn in the browser, so the HTML had no phone number in it and
+// no Organization data. site-seo.js writes both into the served page; the page script
+// replaces the cards with the same markup on load.
+const siteSeo = require("./site-seo");
+app.get("/", async (req, res) => {
+  const filePath = path.join(__dirname, "public", "index.html");
+  try {
+    let contacts = SITE_DEFAULTS.contacts;
+    try { contacts = await readSiteSetting("contacts"); } catch (e) { /* keep defaults */ }
+    let html = fs.readFileSync(filePath, "utf8");
+    const cards = siteSeo.renderContactsHtml(contacts);
+    if (cards) html = html.replace(/(<div class="cgrid" id="c-grid">)/i, `$1${cards}`);
+    const ld = siteSeo.renderOrganizationJsonLd({ contacts, siteUrl: SITE_URL, logo: `${SITE_URL}/favicon-512.png` });
+    html = html.replace(/<\/head>/i, `  <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n</head>`);
+    res.set("Cache-Control", "public, max-age=300");
+    res.send(html);
+  } catch (err) {
+    console.error("home SEO injection error:", err.message);
+    res.sendFile(filePath);
+  }
+});
+
 app.use(express.static("public"));
 app.use('/uploads', express.static('public/uploads'));
 
@@ -3331,7 +3353,10 @@ const injectHead = (html, { title, description, url, image, keywords, robots, js
     `<meta name="twitter:title" content="${escHtml(title)}" />`,
     `<meta name="twitter:description" content="${escHtml(description)}" />`,
     image ? `<meta name="twitter:image" content="${escHtml(image)}" />` : "",
-    image ? `<link rel="icon" href="${escHtml(image)}" />` : "",
+    `<link rel="icon" href="${SITE_URL}/favicon.ico" sizes="any" />`,
+    `<link rel="icon" type="image/png" sizes="48x48" href="${SITE_URL}/favicon-48.png" />`,
+    `<link rel="icon" type="image/png" sizes="96x96" href="${SITE_URL}/favicon-96.png" />`,
+    `<link rel="apple-touch-icon" href="${SITE_URL}/apple-touch-icon.png" />`,
     jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, "\\u003c")}</script>` : "",
   ].filter(Boolean).join("\n    ");
 
@@ -3580,27 +3605,6 @@ app.get("/sales-dashboard", (req, res) => res.sendFile(path.join(__dirname, "pub
 app.get("/login", (req, res) => res.sendFile(path.join(__dirname, "public", "login.html")));
 app.get("/join-sales", (req, res) => res.sendFile(path.join(__dirname, "public", "sales-register.html")));
 app.get("/promo", (req, res) => res.sendFile(path.join(__dirname, "public", "promo.html")));
-// The contact cards are drawn in the browser, so the HTML had no phone number in it and
-// no Organization data. site-seo.js writes both into the served page; the page script
-// replaces the cards with the same markup on load.
-const siteSeo = require("./site-seo");
-app.get("/", async (req, res) => {
-  const filePath = path.join(__dirname, "public", "index.html");
-  try {
-    let contacts = SITE_DEFAULTS.contacts;
-    try { contacts = await readSiteSetting("contacts"); } catch (e) { /* keep defaults */ }
-    let html = fs.readFileSync(filePath, "utf8");
-    const cards = siteSeo.renderContactsHtml(contacts);
-    if (cards) html = html.replace(/(<div class="cgrid" id="c-grid">)/i, `$1${cards}`);
-    const ld = siteSeo.renderOrganizationJsonLd({ contacts, siteUrl: SITE_URL, logo: `${SITE_URL}/favicon-512.png` });
-    html = html.replace(/<\/head>/i, `  <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n</head>`);
-    res.set("Cache-Control", "public, max-age=300");
-    res.send(html);
-  } catch (err) {
-    console.error("home SEO injection error:", err.message);
-    res.sendFile(filePath);
-  }
-});
 
 // Legacy /requests and /subscribe endpoints removed (unauthenticated and non-functional).
 
