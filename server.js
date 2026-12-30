@@ -3388,7 +3388,13 @@ app.get("/menu/:slug", async (req, res) => {
       let seo = null;
       try {
         const menuData = await loadMenuForSsr(r._id, r.slug);
-        seo = menuSeo.buildMenuSeo({ restaurant: r, products: menuData.products, categories: menuData.categories, siteUrl: SITE_URL });
+        let partnerNameAr = "";
+        try {
+          const partners = await readSiteSetting("partners");
+          const hit = (partners.items || []).find((p) => p && String(p.slug) === String(r.slug));
+          if (hit && hit.name) partnerNameAr = String(hit.name);
+        } catch (e) { /* no partners setting */ }
+        seo = menuSeo.buildMenuSeo({ restaurant: r, products: menuData.products, categories: menuData.categories, siteUrl: SITE_URL, fallbackNameAr: partnerNameAr });
       } catch (e) {
         console.error("menu SSR skipped:", e.message);
       }
@@ -3459,6 +3465,13 @@ const listPublicBrands = async () => {
     .select("restaurantName, slug, image, customUI, storePage, isActive, owner:users(active, subscriptionExpires, isTrial)");
   if (error) throw error;
   const now = new Date();
+  // The Arabic name the venue is known by: what the owner typed, else the name used in the
+  // partners list, else the venue's own name. One rule for every venue, present and future.
+  let partnerNames = new Map();
+  try {
+    const partners = await readSiteSetting("partners");
+    partnerNames = new Map((partners.items || []).filter((p) => p && p.slug && p.name).map((p) => [String(p.slug), String(p.name)]));
+  } catch (e) { /* no partners setting: fall back to the venue name */ }
   return (data || [])
     .filter((r) => {
       if (!r.slug || r.isActive === false || String(r.slug).toLowerCase() === "test") return false;
@@ -3469,7 +3482,7 @@ const listPublicBrands = async () => {
     })
     .map((r) => ({
       slug: r.slug,
-      name: r.restaurantName || r.slug,
+      name: (r.customUI && r.customUI.nameAr) || partnerNames.get(String(r.slug)) || r.restaurantName || r.slug,
       image: pickBrandImage(r),
       hasStore: !!(r.storePage && r.storePage.enabled !== false && (r.storePage.title || (r.storePage.links || []).length)),
     }))
@@ -3499,6 +3512,7 @@ app.get("/menus", async (req, res) => {
 <meta name="description" content="دليل المطاعم والكافيهات والمتاجر اللي عندها منيو إلكتروني على iMenu. اختار المكان وشوف المنيو." />
 <meta name="robots" content="index, follow" />
 <link rel="canonical" href="${SITE_URL}/menus" />
+<link rel="icon" href="/favicon.ico" sizes="any" /><link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" /><link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" /><link rel="icon" type="image/png" sizes="512x512" href="/favicon-512.png" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <meta property="og:type" content="website" /><meta property="og:title" content="كل المنيوهات والمتاجر | iMenu" /><meta property="og:url" content="${SITE_URL}/menus" /><meta property="og:image" content="${SITE_URL}/og-image.jpg" />
 <script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, "\\u003c")}</script>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet" />
@@ -3578,7 +3592,7 @@ app.get("/", async (req, res) => {
     let html = fs.readFileSync(filePath, "utf8");
     const cards = siteSeo.renderContactsHtml(contacts);
     if (cards) html = html.replace(/(<div class="cgrid" id="c-grid">)/i, `$1${cards}`);
-    const ld = siteSeo.renderOrganizationJsonLd({ contacts, siteUrl: SITE_URL, logo: `${SITE_URL}/og-image.jpg` });
+    const ld = siteSeo.renderOrganizationJsonLd({ contacts, siteUrl: SITE_URL, logo: `${SITE_URL}/favicon-512.png` });
     html = html.replace(/<\/head>/i, `  <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n</head>`);
     res.set("Cache-Control", "public, max-age=300");
     res.send(html);

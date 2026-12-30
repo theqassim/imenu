@@ -30,9 +30,9 @@ const slugToWords = (slug) => String(slug || "").replace(/[-_]+/g, " ").trim();
 
 // The Arabic name the owner types in the venue settings (customUI.nameAr).
 // Until he types one, the venue's own name is used as-is.
-const arabicName = (r) => {
+const arabicName = (r, fallback) => {
   const typed = r && r.customUI && r.customUI.nameAr;
-  return String(typed || "").trim() || String((r && r.restaurantName) || (r && r.slug) || "").trim();
+  return String(typed || "").trim() || String(fallback || "").trim() || String((r && r.restaurantName) || (r && r.slug) || "").trim();
 };
 
 const groupByCategory = (products, categories) => {
@@ -145,10 +145,10 @@ const renderJsonLd = ({ r, pageUrl, image, sections, nameAr }) => {
 
 let SITE_URL_FALLBACK = "https://www.imenueg.com";
 
-function buildMenuSeo({ restaurant, products, categories, siteUrl }) {
+function buildMenuSeo({ restaurant, products, categories, siteUrl, fallbackNameAr }) {
   SITE_URL_FALLBACK = siteUrl || SITE_URL_FALLBACK;
   const r = restaurant || {};
-  const nameAr = arabicName(r);
+  const nameAr = arabicName(r, fallbackNameAr);
   const latin = String(r.restaurantName || "").trim();
   const sections = groupByCategory(products, categories);
   const itemCount = sections.reduce((n, s) => n + s.items.length, 0);
@@ -156,7 +156,9 @@ function buildMenuSeo({ restaurant, products, categories, siteUrl }) {
   const image = r.image || (r.storePage && r.storePage.logo) || "";
   const showLatin = latin && latin.toLowerCase() !== nameAr.toLowerCase();
   const title = `منيو ${nameAr}${showLatin ? ` (${latin})` : ""} – الأسعار والأصناف | iMenu`;
-  const description = `منيو ${nameAr} كامل: ${itemCount} صنف بالأسعار، القائمة والأسعار محدثة من المكان نفسه على منيو iMenu الإلكتروني.`;
+  const description = itemCount
+    ? `منيو ${nameAr} كامل: ${itemCount} صنف بالأسعار، القائمة والأسعار محدثة من المكان نفسه على منيو iMenu الإلكتروني.`
+    : `منيو ${nameAr} على iMenu — الأصناف والأسعار محدثة من المكان نفسه.`;
   const keywords = [nameAr, latin, slugToWords(r.slug), "منيو", "أسعار", "iMenu"].filter(Boolean).join(", ");
   return {
     nameAr,
