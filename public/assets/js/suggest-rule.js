@@ -162,11 +162,42 @@
     return (product.name && product.name.ar) || "";
   }
 
-  /* suggest({ products, itemId, cartIds, max })
-   * products — the venue's menu as the surface has it (public menu payload)
-   * itemId   — the item the customer just added
-   * cartIds  — ids already in the cart, so we never offer what they already have
-   * Returns the items to offer, in display order (empty when nothing fits).
+  // Deterministic per-visitor variety: the same seed always gives the same order,
+  // two different seeds usually do not.
+  function hashSeed(seed) {
+    var h = 2166136261;
+    var s = String(seed == null ? "" : seed);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; }
+    return h >>> 0;
+  }
+
+  function seededRandom(seed) {
+    var a = hashSeed(seed) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function seededShuffle(list, seed) {
+    var rand = seededRandom(seed);
+    var out = list.slice();
+    for (var i = out.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+    }
+    return out;
+  }
+
+  /* suggest({ products, itemId, cartIds, max, seed, popularity })
+   * products   — the venue's menu as the surface has it
+   * itemId     — the item the customer is looking at
+   * cartIds    — ids already in the cart, so nothing is offered twice
+   * seed       — one value per visitor session: same visitor, same answer; different visitors differ
+   * popularity — { productId: soldQty } from real orders; missing/empty falls back to menu order
+   * Returns at most `max` items (3 by default, never fewer than the rule can justify).
    */
   function suggest(opts) {
     var products = Array.isArray(opts && opts.products) ? opts.products : [];
@@ -174,6 +205,8 @@
     var cart = {};
     (Array.isArray(opts && opts.cartIds) ? opts.cartIds : []).forEach(function (id) { if (id != null) cart[String(id)] = true; });
     var max = Math.max(1, Math.min(MAX_SUGGESTIONS, Number(opts && opts.max) || MAX_SUGGESTIONS));
+    var seed = String((opts && opts.seed) || "guest");
+    var popularity = opts && opts.popularity && typeof opts.popularity === "object" ? opts.popularity : null;
 
     var added = null;
     for (var i = 0; i < products.length; i++) if (products[i] && String(products[i]._id) === itemId) { added = products[i]; break; }
@@ -185,9 +218,16 @@
     // Adding a side already? Then only drinks complete it (and the other way round).
     var roles = SUGGEST_ROLES.filter(function (r) { return r !== addedTags.role; });
 
+    function soldOf(p) {
+      if (!popularity) return 0;
+      var v = Number(popularity[String(p && p._id)]);
+      return isFinite(v) && v > 0 ? v : 0;
+    }
+
     var out = [];
     function take(role, limit) {
-      for (var j = 0; j < products.length && limit > 0 && out.length < max; j++) {
+      var pool = [];
+      for (var j = 0; j < products.length; j++) {
         var p = products[j];
         if (!p || String(p._id) === itemId) continue;
         if (cart[String(p._id)]) continue;
@@ -195,14 +235,40 @@
         var tags = normalizeTags(p.tags);
         if (tags.role !== role) continue;
         if (addedTags.type && tags.type === addedTags.type) continue;
+        pool.push({ p: p, i: j });
+      }
+      // Most sold first; items with no orders keep their menu order behind the sold ones.
+      pool.sort(function (a, b) {
+        var pa = soldOf(a.p), pb = soldOf(b.p);
+        if (pb !== pa) return pb - pa;
+        return a.i - b.i;
+      });
+      // Variety without losing quality: items that sell the same rotate per visitor,
+      // a clear best seller keeps its place at the top.
+      var ordered = [];
+      var i = 0;
+      while (i < pool.length) {
+        var sold = soldOf(pool[i].p);
+        var j = i;
+        while (j < pool.length && soldOf(pool[j].p) === sold) j++;
+        var group = pool.slice(i, j);
+        if (group.length > 1) group = seededShuffle(group, seed + ":" + role + ":" + sold);
+        for (var g = 0; g < group.length; g++) ordered.push(group[g]);
+        i = j;
+      }
+      pool = ordered;
+
+      for (var k = 0; k < pool.length && limit > 0 && out.length < max; k++) {
+        var cand = pool[k].p;
         // One row per product id, even if the payload ever repeats a product.
-        if (out.some(function (q) { return String(q._id) === String(p._id); })) continue;
+        if (out.some(function (q) { return String(q._id) === String(cand._id); })) continue;
         // "تومية" and "تومية سبايسي" are the same idea twice; offer one of them.
-        if (out.some(function (q) { return similarName(nameAr(q), nameAr(p)); })) continue;
-        out.push(p);
+        if (out.some(function (q) { return similarName(nameAr(q), nameAr(cand)); })) continue;
+        out.push(cand);
         limit--;
       }
     }
+
     // With both roles open, keep room for a drink next to the sides instead of three sides.
     take(roles[0], roles.length > 1 ? 2 : max);
     for (var r = 1; r < roles.length && out.length < max; r++) take(roles[r], max);
