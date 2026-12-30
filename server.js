@@ -3302,7 +3302,7 @@ const slugToWords = (slug) => String(slug || "").replace(/[-_]+/g, " ").trim();
 const getBrand = async (slug) => {
   const { data, error } = await supabase
     .from("restaurants")
-    .select("restaurantName, slug, image, customUI, storePage, isActive, owner:users(active, subscriptionExpires, isTrial)")
+    .select("_id, restaurantName, slug, image, customUI, storePage, socialLinks, isActive, owner:users(active, subscriptionExpires, isTrial)")
     .eq("slug", slug)
     .single();
   if (error || !data) return null;
@@ -3358,25 +3358,56 @@ const buildJsonLd = (r, pageUrl, image, kind) => {
 };
 
 // ======================= /menu/:slug =======================
+// The menu is drawn in the browser, so a crawler that only reads the HTML saw an empty
+// page. The venue's products are written into the HTML here (menu-seo.js); renderMenu()
+// replaces that block on load, so the customer still gets the interactive menu.
+const menuSeo = require("./menu-seo");
+const _ssrCache = new Map(); // slug -> { at, products, categories }
+const SSR_TTL_MS = 5 * 60 * 1000;
+
+const loadMenuForSsr = async (restaurantId, slug) => {
+  const hit = _ssrCache.get(slug);
+  if (hit && Date.now() - hit.at < SSR_TTL_MS) return hit;
+  const [prodRes, catRes] = await Promise.all([
+    supabase.from("products").select("name, price, oldPrice, description, category, isAvailable, sizes, sortOrder").eq("restaurant", restaurantId).order("sortOrder", { ascending: true }),
+    supabase.from("categories").select("name, sort_order").eq("restaurant", restaurantId).order("sort_order", { ascending: true }),
+  ]);
+  const entry = { at: Date.now(), products: prodRes.data || [], categories: catRes.data || [] };
+  if (!prodRes.error && !catRes.error) _ssrCache.set(slug, entry);
+  return entry;
+};
+
 app.get("/menu/:slug", async (req, res) => {
   const filePath = path.join(__dirname, "public", "menu.html");
   try {
     const r = await getBrand(req.params.slug);
     let html = fs.readFileSync(filePath, "utf8");
     if (r) {
-      const name = r.restaurantName || r.slug;
-      const words = slugToWords(r.slug);
-      const showWords = words && words.toLowerCase() !== String(name).toLowerCase();
-      const title = `${name}${showWords ? ` (${words})` : ""} | المنيو الإلكتروني`;
-      const description = `شوف منيو ${name} بالأصناف والأسعار وأطلب أونلاين — منيو إلكتروني من iMenu.`;
       const pageUrl = `${SITE_URL}/menu/${encodeURIComponent(r.slug)}`;
       const image = pickBrandImage(r);
+      let seo = null;
+      try {
+        const menuData = await loadMenuForSsr(r._id, r.slug);
+        seo = menuSeo.buildMenuSeo({ restaurant: r, products: menuData.products, categories: menuData.categories, siteUrl: SITE_URL });
+      } catch (e) {
+        console.error("menu SSR skipped:", e.message);
+      }
+      const name = seo ? seo.nameAr : (r.restaurantName || r.slug);
+      const words = slugToWords(r.slug);
+      const showWords = words && words.toLowerCase() !== String(name).toLowerCase();
+      const title = seo ? seo.title : `${name}${showWords ? ` (${words})` : ""} | المنيو الإلكتروني`;
+      const description = seo ? seo.description : `شوف منيو ${name} بالأصناف والأسعار وأطلب أونلاين — منيو إلكتروني من iMenu.`;
       html = injectHead(html, {
         title, description, url: pageUrl, image,
-        keywords: [name, words, "منيو", "menu", "iMenu"].filter(Boolean).join(", "),
+        keywords: seo ? seo.keywords : [name, words, "منيو", "menu", "iMenu"].filter(Boolean).join(", "),
         robots: r.isPublic ? undefined : "noindex, nofollow",
-        jsonld: buildJsonLd(r, pageUrl, image, "menu"),
+        jsonld: seo ? seo.jsonLd : buildJsonLd(r, pageUrl, image, "menu"),
       });
+      if (seo) {
+        // The h1 was a literal "..." until the browser filled it in.
+        html = html.replace(/(<h1 class="res-name" id="res-name">)[\s\S]*?(<\/h1>)/i, `$1${escHtml(seo.nameAr)}$2`);
+        html = html.replace(/(<div class="container" id="menu-container">)/i, `$1\n${seo.bodyHtml}`);
+      }
     }
     res.set("Cache-Control", "public, max-age=300");
     res.send(html);
@@ -3535,7 +3566,27 @@ app.get("/sales-dashboard", (req, res) => res.sendFile(path.join(__dirname, "pub
 app.get("/login", (req, res) => res.sendFile(path.join(__dirname, "public", "login.html")));
 app.get("/join-sales", (req, res) => res.sendFile(path.join(__dirname, "public", "sales-register.html")));
 app.get("/promo", (req, res) => res.sendFile(path.join(__dirname, "public", "promo.html")));
-app.get("/", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+// The contact cards are drawn in the browser, so the HTML had no phone number in it and
+// no Organization data. site-seo.js writes both into the served page; the page script
+// replaces the cards with the same markup on load.
+const siteSeo = require("./site-seo");
+app.get("/", async (req, res) => {
+  const filePath = path.join(__dirname, "public", "index.html");
+  try {
+    let contacts = SITE_DEFAULTS.contacts;
+    try { contacts = await readSiteSetting("contacts"); } catch (e) { /* keep defaults */ }
+    let html = fs.readFileSync(filePath, "utf8");
+    const cards = siteSeo.renderContactsHtml(contacts);
+    if (cards) html = html.replace(/(<div class="cgrid" id="c-grid">)/i, `$1${cards}`);
+    const ld = siteSeo.renderOrganizationJsonLd({ contacts, siteUrl: SITE_URL, logo: `${SITE_URL}/og-image.jpg` });
+    html = html.replace(/<\/head>/i, `  <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>\n</head>`);
+    res.set("Cache-Control", "public, max-age=300");
+    res.send(html);
+  } catch (err) {
+    console.error("home SEO injection error:", err.message);
+    res.sendFile(filePath);
+  }
+});
 
 // Legacy /requests and /subscribe endpoints removed (unauthenticated and non-functional).
 
