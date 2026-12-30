@@ -448,6 +448,14 @@ let sharedPgPool = null;
   }
 })();
 
+// ======================= Suggest automation (item tags + one rule + per-surface switches) =======================
+// Tags live on the product itself (products.tags) so the online menu and the POS read one copy.
+// The switches are set from the super admin panel and are off by default.
+require("./suggestions").createSuggestions({
+  app, supabase, protect, restrictTo,
+  writeCustomUI: (id, fn) => require("./custom-ui-write").writeCustomUI(supabase, id, fn),
+});
+
 app.post("/api/v1/users/logout", (req, res) => { res.clearCookie("jwt"); res.json({ status: "success" }); });
 const adminOnly = [protect, restrictTo("admin")];
 app.get("/api/v1/admin-security/status", ...adminOnly, async (req, res) => {
@@ -1771,6 +1779,13 @@ app.patch("/api/v1/reservations/action/:id", protect, restrictTo("owner", "admin
     }
 });
 
+// Products carry their suggestion tags next to the item, so the website and the POS read one copy.
+const SUGGEST_RULE = require("./public/assets/js/suggest-rule");
+function productTags(value) {
+  const tags = SUGGEST_RULE.normalizeTags(value);
+  return tags.type || tags.role ? { type: tags.type, role: tags.role } : null;
+}
+
 app.post("/api/v1/products", protect, restrictTo("owner", "admin"), productUpload.single('image'), async (req, res) => {
   try {
     if (typeof req.body.restaurantId !== "string" || !req.body.restaurantId.trim()) return res.status(400).json({ message: "Invalid restaurant" });
@@ -1783,7 +1798,7 @@ app.post("/api/v1/products", protect, restrictTo("owner", "admin"), productUploa
       if (currentCount >= currentUser.productLimit) return res.status(403).json({ message: "استهلكت باقة المنتجات" });
     }
     
-    const { name, description, price, oldPrice, sizes, category, ingredients, restaurantId } = req.body;
+    const { name, description, price, oldPrice, sizes, category, ingredients, restaurantId, tags } = req.body;
     
     const safeParse = (val) => {
       try { return typeof val === 'string' ? JSON.parse(val) : val; } catch (e) { return val; }
@@ -1808,7 +1823,8 @@ app.post("/api/v1/products", protect, restrictTo("owner", "admin"), productUploa
       ingredients: ingredients ? safeParse(ingredients) : [],
       restaurant: restaurantId,
       image: productImage,
-      isAvailable: true
+      isAvailable: true,
+      tags: productTags(tags),
     }]).select().single();
 
     if (error) throw error;
@@ -1902,7 +1918,7 @@ app.patch("/api/v1/products/:id", protect, upload.single('image'), async (req, r
       if (!restaurant) return res.status(403).json({ message: "غير مصرح" });
     }
 
-    const { name, description, price, oldPrice, sizes, category, ingredients, isAvailable } = req.body;
+    const { name, description, price, oldPrice, sizes, category, ingredients, isAvailable, tags } = req.body;
     const safeParse = (val) => { try { return typeof val === 'string' ? JSON.parse(val) : val; } catch (e) { return val; } };
 
     let updateData = {};
@@ -1911,6 +1927,7 @@ app.patch("/api/v1/products/:id", protect, upload.single('image'), async (req, r
     if (price !== undefined) updateData.price = Number(price);
     if (oldPrice !== undefined) updateData.oldPrice = Number(oldPrice);
     if (category) updateData.category = category;
+    if (tags !== undefined) updateData.tags = productTags(tags);
     
     if (req.user.hasStock || (req.user.role === "owner" && req.user.hasStock)) {
       if (ingredients) updateData.ingredients = safeParse(ingredients) || [];
@@ -2103,6 +2120,7 @@ app.get("/api/v1/restaurants/:id/export-menu", protect, restrictTo("owner", "adm
         category: p.category,
         sizes: p.sizes || [],
         isAvailable: p.isAvailable !== false,
+        tags: p.tags || null,
       })),
     };
 
@@ -2163,6 +2181,7 @@ app.post("/api/v1/restaurants/:id/import-menu", protect, restrictTo("owner", "ad
         restaurant: rId,
         image: "",
         isAvailable: prod.isAvailable !== false,
+        tags: prod.tags ? productTags(prod.tags) : null,
       }]);
       if (insertErr) { skippedProds++; continue; }
       addedProds++;
