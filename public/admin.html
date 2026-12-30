@@ -12124,8 +12124,7 @@ async function deleteReservation(id) {
           rows.forEach(function (p) { original[p._id] = (p.tags.type || "") + "|" + (p.tags.role || ""); });
           el("sug-flags").innerHTML =
             pill("المنيو الأونلاين", !!(d.data.flags && d.data.flags.online)) +
-            pill("الكاشير", !!(d.data.flags && d.data.flags.cashier)) +
-            '<span style="font-size:11.5px;color:var(--secondary);align-self:center;">المفتاح من لوحة المشرف العام، والافتراضي مقفول</span>';
+            pill("الكاشير", !!(d.data.flags && d.data.flags.cashier));
           el("sug-stats").innerHTML = "متوسّم: <b>" + d.data.counts.tagged + "</b> من <b>" + d.data.counts.total + "</b> صنف · القاعدة تقترح لحد <b>" + d.data.maxSuggestions + "</b> أصناف";
           render();
         } catch (e) {
