@@ -566,25 +566,24 @@
         flex: 0 0 auto;
         background: var(--input-bg);
       }
-      .sg-info { min-width: 0; flex: 1; }
       .sg-name {
+        flex: 1;
+        min-width: 0;
         font-size: 14px;
         font-weight: 800;
         color: var(--text-main);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: none;
       }
-      .sg-sub {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-top: 3px;
-        font-size: 12px;
-        color: var(--text-sub);
+      .sg-price {
+        margin-inline-start: auto;
+        flex: 0 0 auto;
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--prod-price-color);
+        white-space: nowrap;
       }
-      .sg-price { font-weight: 800; color: var(--prod-price-color); }
       .sg-add {
         flex: 0 0 auto;
         width: 34px;
@@ -5379,10 +5378,8 @@ function trackOrder(orderId) {
             var priceTxt = ((Array.isArray(p.sizes) && p.sizes.length) ? (lang === "en" ? "from " : "من ") : "") + rule.priceOf(p) + (lang === "en" ? " EGP" : " ج.م");
             card.innerHTML =
               (p.image ? '<img class="sg-thumb" src="' + esc(p.image) + '" alt="" loading="lazy">' : '') +
-              '<div class="sg-info">' +
-                '<div class="sg-name">' + esc(pickName(p)) + '</div>' +
-                '<div class="sg-sub"><span class="sg-price">' + priceTxt + '</span></div>' +
-              '</div>' +
+              '<div class="sg-name">' + esc(pickName(p)) + '</div>' +
+              '<div class="sg-price">' + priceTxt + '</div>' +
               (canOrder()
                 ? '<button type="button" class="sg-add" aria-label="' + (lang === "en" ? "Add" : "إضافة") + '">' +
                     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
