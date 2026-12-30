@@ -25,6 +25,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
     <script src="/socket.io/socket.io.js"></script>
+    <script src="/assets/js/suggest-rule.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
@@ -1634,6 +1635,9 @@
         >
           <i class="fas fa-hamburger"></i> المنتجات
         </div>
+        <div class="nav-item" onclick="switchView('suggestions')" id="nav-suggestions">
+          <i class="fas fa-wand-magic-sparkles"></i> الاقتراحات
+        </div>
         <div class="nav-item" onclick="switchView('bulk')" id="nav-bulk">
           <i class="fas fa-rocket"></i> إضافة جملة
         </div>
@@ -2434,6 +2438,17 @@
                             </div>
                         </div>
 
+                        <div style="display: flex; gap: 15px;">
+                            <div class="input-group-modern" style="flex: 1;">
+                                <label>نوع الصنف <span style="color:#94a3b8; font-weight:400;">(للاقتراحات)</span></label>
+                                <select id="p-tag-type" class="modern-input" style="cursor:pointer;"></select>
+                            </div>
+                            <div class="input-group-modern" style="flex: 1;">
+                                <label>دور الصنف</label>
+                                <select id="p-tag-role" class="modern-input" style="cursor:pointer;"></select>
+                            </div>
+                        </div>
+
                         <div style="background:var(--bg); padding:15px; border-radius:16px; margin-bottom:20px;">
                             <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
                                 <label class="form-label" style="margin:0; font-size:12px;">خيارات إضافية</label>
@@ -2683,6 +2698,42 @@
             </table>
           </div>
         </div>
+        <div id="view-suggestions" class="hidden">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap;">
+              <div>
+                <h3 style="margin:0 0 6px; color:var(--text-main);">اقتراحات تكمّل الطلب</h3>
+                <p style="margin:0; font-size:12.5px; color:var(--secondary); line-height:1.7;">
+                  كل صنف بياخد نوعه ودوره. لما العميل يضيف صنف، المنيو يقترح عليه جانبي أو مشروب من نوع تاني — فرخة مشوية تقترح سلطة ومشروب، ومش تقترح فرخة تانية.
+                </p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn" onclick="sugAutoTag()" style="background:#eef2ff; color:var(--primary); border:1px solid #c7d2fe; border-radius:12px; padding:12px 16px; font-weight:800;">
+                  <i class="fas fa-wand-magic-sparkles"></i> تعبئة الوسوم من الأقسام
+                </button>
+                <button class="btn btn-primary" onclick="sugSave()" style="border-radius:12px; padding:12px 18px; font-weight:800;">
+                  <i class="fas fa-save"></i> حفظ الوسوم
+                </button>
+              </div>
+            </div>
+            <div id="sug-flags" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;"></div>
+            <div id="sug-stats" style="margin-top:12px; font-size:12.5px; color:var(--secondary);"></div>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>الصنف</th>
+                  <th>القسم</th>
+                  <th>النوع</th>
+                  <th>الدور</th>
+                </tr>
+              </thead>
+              <tbody id="sug-rows"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div id="view-coupons" class="hidden">
           <div class="card">
             <h3 style="color: var(--primary); margin-top: 0">إضافة كوبون جديد</h3>
@@ -4418,13 +4469,14 @@ function switchView(viewName) {
     if(viewName === 'ratings') setTimeout(loadRatings, 100);
     if(viewName === 'offers' && typeof window.ofrRender === 'function') setTimeout(window.ofrRender, 50);
     if(viewName === 'offers' && typeof window.pzOfferLoad === 'function') setTimeout(window.pzOfferLoad, 80);
+    if(viewName === 'suggestions' && typeof window.sugLoad === 'function') setTimeout(window.sugLoad, 80);
     if(viewName === 'store-page') setTimeout(storePageUpdatePreview, 300);
         Swal.close();
         localStorage.setItem("lastActiveView", viewName);
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-const allViews = ["categories", "products", "recipes", "bulk", "orders", "history", "stock", "settings", "staff", "manual-pos", "design", "store-page", "coupons", "accounting", "reservations", "ratings", "my-orders", "offers"];
+const allViews = ["categories", "products", "suggestions", "recipes", "bulk", "orders", "history", "stock", "settings", "staff", "manual-pos", "design", "store-page", "coupons", "accounting", "reservations", "ratings", "my-orders", "offers"];
         
         allViews.forEach((v) => {
             const el = document.getElementById(`view-${v}`);
@@ -5855,6 +5907,10 @@ const allViews = ["categories", "products", "recipes", "bulk", "orders", "histor
           document.getElementById("restaurant-id").value,
         );
         formData.append("category", cat);
+        formData.append("tags", JSON.stringify({
+          type: (document.getElementById("p-tag-type") || {}).value || null,
+          role: (document.getElementById("p-tag-role") || {}).value || null,
+        }));
         formData.append("name", JSON.stringify({ ar: name, en: nameEn || name }));
         formData.append("description", JSON.stringify({ ar: desc, en: descEn }));
         if(currentIngredients.length > 0) {
@@ -5975,6 +6031,7 @@ const allViews = ["categories", "products", "recipes", "bulk", "orders", "histor
         document.getElementById("p-cat").value = p.category;
         document.getElementById("p-desc").value = p.description ? p.description.ar : "";
         document.getElementById("p-desc-en").value = (p.description && p.description.en) ? p.description.en : "";
+        if (typeof window.sugSetFormTags === "function") window.sugSetFormTags(p.tags);
 
         if (p.image) {
           document.getElementById("p-preview").src = p.image;
@@ -6019,6 +6076,7 @@ const allViews = ["categories", "products", "recipes", "bulk", "orders", "histor
         document.getElementById("p-desc-en").value = "";
         document.getElementById("p-image").value = "";
         document.getElementById("p-preview").style.display = "none";
+        if (typeof window.sugSetFormTags === "function") window.sugSetFormTags(null);
         document.getElementById("form-mode-title").innerText =
           "إضافة منتج جديد";
         document.getElementById("btn-add-prod").classList.remove("hidden");
@@ -11978,5 +12036,145 @@ async function deleteReservation(id) {
           renderManualCart();
       }
 </script>
+
+  <script>
+    // ===== الاقتراحات: وسوم الصنف + الحالة (نفس الوسوم اللي المنيو والكاشير بيقروا منها) =====
+    (function () {
+      var R = window.SuggestRule || null;
+      var rows = [];
+      var original = {};
+
+      function el(id) { return document.getElementById(id); }
+      function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+      function optionsHtml(list, value) {
+        var html = '<option value="">بدون</option>';
+        (list || []).forEach(function (o) {
+          html += '<option value="' + esc(o.id) + '"' + (value === o.id ? " selected" : "") + '>' + esc(o.ar) + "</option>";
+        });
+        return html;
+      }
+      function nameOf(p) { if (!p) return ""; if (typeof p.name === "string") return p.name; return (p.name && p.name.ar) || ""; }
+
+      window.sugFillTagSelects = function () {
+        if (!R) return;
+        var t = el("p-tag-type"), r = el("p-tag-role");
+        if (t && !t.options.length) t.innerHTML = optionsHtml(R.TYPES, "");
+        if (r && !r.options.length) r.innerHTML = optionsHtml(R.ROLES, "");
+      };
+      window.sugSetFormTags = function (tags) {
+        window.sugFillTagSelects();
+        var t = R ? R.normalizeTags(tags) : { type: null, role: null };
+        var te = el("p-tag-type"), re = el("p-tag-role");
+        if (te) te.value = t.type || "";
+        if (re) re.value = t.role || "";
+      };
+
+      function pill(label, on) {
+        return '<span style="display:inline-flex;align-items:center;gap:8px;background:' + (on ? "rgba(16,185,129,.12)" : "var(--bg)") + ';border:1px solid ' + (on ? "rgba(16,185,129,.35)" : "#e2e8f0") + ';border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800;color:' + (on ? "#047857" : "var(--secondary)") + ';">' +
+          '<i class="fas ' + (on ? "fa-toggle-on" : "fa-toggle-off") + '"></i>' + esc(label) + "</span>";
+      }
+
+      function render() {
+        var host = el("sug-rows");
+        if (!host) return;
+        if (!rows.length) { host.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--secondary);padding:30px;">لسه مفيش أصناف في المنيو</td></tr>'; return; }
+        host.innerHTML = rows.map(function (p) {
+          return '<tr data-id="' + esc(p._id) + '">' +
+            '<td><div style="font-weight:800;">' + esc(nameOf(p)) + '</div>' +
+              (p.isAvailable === false ? '<div style="font-size:11px;color:#b91c1c;">متوقف حاليا</div>' : "") + '</td>' +
+            '<td><span class="badge badge-cat">' + esc(p.category || "—") + '</span></td>' +
+            '<td><select class="sug-type modern-input" style="padding:7px 10px;font-size:12px;">' + optionsHtml(R.TYPES, p.tags.type) + '</select></td>' +
+            '<td><select class="sug-role modern-input" style="padding:7px 10px;font-size:12px;">' + optionsHtml(R.ROLES, p.tags.role) + '</select></td>' +
+          "</tr>";
+        }).join("");
+      }
+
+      window.sugLoad = async function () {
+        var rId = el("restaurant-id") && el("restaurant-id").value;
+        if (!rId || !R) return;
+        window.sugFillTagSelects();
+        el("sug-rows").innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--secondary);">جارِ التحميل...</td></tr>';
+        try {
+          var res = await fetch("/api/v1/suggestions/overview?restaurantId=" + encodeURIComponent(rId), { headers: { Authorization: "Bearer " + token } });
+          var d = await res.json();
+          if (!res.ok) throw new Error(d.message || "فشل التحميل");
+          rows = d.data.products || [];
+          original = {};
+          rows.forEach(function (p) { original[p._id] = (p.tags.type || "") + "|" + (p.tags.role || ""); });
+          el("sug-flags").innerHTML =
+            pill("المنيو الأونلاين", !!(d.data.flags && d.data.flags.online)) +
+            pill("الكاشير", !!(d.data.flags && d.data.flags.cashier)) +
+            '<span style="font-size:11.5px;color:var(--secondary);align-self:center;">المفتاح من لوحة المشرف العام، والافتراضي مقفول</span>';
+          el("sug-stats").innerHTML = "متوسّم: <b>" + d.data.counts.tagged + "</b> من <b>" + d.data.counts.total + "</b> صنف · القاعدة تقترح لحد <b>" + d.data.maxSuggestions + "</b> أصناف";
+          render();
+        } catch (e) {
+          el("sug-rows").innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:#b91c1c;">' + esc(e.message) + "</td></tr>";
+        }
+      };
+
+      function collectChanges() {
+        var out = [];
+        Array.prototype.forEach.call(document.querySelectorAll("#sug-rows tr[data-id]"), function (tr) {
+          var id = tr.getAttribute("data-id");
+          var type = (tr.querySelector(".sug-type") || {}).value || "";
+          var role = (tr.querySelector(".sug-role") || {}).value || "";
+          if (original[id] !== (type + "|" + role)) out.push({ productId: id, tags: { type: type || null, role: role || null } });
+        });
+        return out;
+      }
+
+      window.sugSave = async function () {
+        var rId = el("restaurant-id") && el("restaurant-id").value;
+        var updates = collectChanges();
+        if (!rId) return;
+        if (!updates.length) return Swal.fire({ toast: true, position: "top", icon: "info", title: "مفيش تغيير", showConfirmButton: false, timer: 1600 });
+        Swal.fire({ title: "جارِ الحفظ...", allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
+        try {
+          var res = await fetch("/api/v1/suggestions/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+            body: JSON.stringify({ restaurantId: rId, updates: updates }),
+          });
+          var d = await res.json();
+          Swal.close();
+          if (!res.ok) throw new Error(d.message || "فشل الحفظ");
+          await window.sugLoad();
+          Swal.fire({ toast: true, position: "top", icon: "success", title: "تم حفظ الوسوم", showConfirmButton: false, timer: 1800 });
+        } catch (e) {
+          Swal.close();
+          Swal.fire("خطأ", e.message, "error");
+        }
+      };
+
+      window.sugAutoTag = async function () {
+        var rId = el("restaurant-id") && el("restaurant-id").value;
+        if (!rId) return;
+        var ans = await Swal.fire({
+          title: "تعبئة الوسوم من الأقسام؟",
+          html: "هيتملا اللي فاضي بس، واللي انت ظبطه بإيدك مش هيتغير.",
+          icon: "question", showCancelButton: true, confirmButtonText: "املأ", cancelButtonText: "إلغاء",
+        });
+        if (!ans.isConfirmed) return;
+        Swal.fire({ title: "جارِ التعبئة...", allowOutsideClick: false, didOpen: function () { Swal.showLoading(); } });
+        try {
+          var res = await fetch("/api/v1/suggestions/auto-tag", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+            body: JSON.stringify({ restaurantId: rId }),
+          });
+          var d = await res.json();
+          Swal.close();
+          if (!res.ok) throw new Error(d.message || "فشلت التعبئة");
+          await window.sugLoad();
+          Swal.fire({ toast: true, position: "top", icon: "success", title: "اتوسّم " + d.data.saved + " صنف", showConfirmButton: false, timer: 2200 });
+        } catch (e) {
+          Swal.close();
+          Swal.fire("خطأ", e.message, "error");
+        }
+      };
+
+      window.sugFillTagSelects();
+    })();
+  </script>
   </body>
 </html>
