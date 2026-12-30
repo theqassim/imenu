@@ -1635,7 +1635,7 @@
         >
           <i class="fas fa-hamburger"></i> المنتجات
         </div>
-        <div class="nav-item" onclick="switchView('suggestions')" id="nav-suggestions">
+        <div class="nav-item hidden" onclick="switchView('suggestions')" id="nav-suggestions">
           <i class="fas fa-wand-magic-sparkles"></i> الاقتراحات
         </div>
         <div class="nav-item" onclick="switchView('bulk')" id="nav-bulk">
@@ -4037,6 +4037,7 @@
             document.getElementById("restaurant-id").value = data.restaurant._id;
             document.getElementById("preview-link").href = `/menu/${data.restaurant.slug}`;
             window.currentRestaurantSlug = data.restaurant.slug;
+            if (typeof window.sugApplyVisibility === "function") window.sugApplyVisibility(data.restaurant);
             window.offersData = Array.isArray(data.restaurant.offers) ? data.restaurant.offers : [];
             if (typeof window.ofrRender === "function") window.ofrRender();
             window.announcementsData = Array.isArray(data.restaurant.customUI && data.restaurant.customUI.orderAnnouncements)
@@ -12089,12 +12090,32 @@ async function deleteReservation(id) {
         }).join("");
       }
 
+      // The tags screen only exists for venues the platform enabled the feature for.
+      // Feature off (the default) means no tab, no screen, nothing to read.
+      window.sugApplyVisibility = function (restaurant) {
+        if (restaurant) window.__restaurantForSuggest = restaurant;
+        var r = window.__restaurantForSuggest;
+        var s = r && r.customUI && r.customUI.suggestions;
+        var on = !!(s && (s.online === true || s.cashier === true));
+        var nav = el("nav-suggestions");
+        if (nav) nav.classList.toggle("hidden", !on);
+        if (!on) {
+          var view = el("view-suggestions");
+          if (view && !view.classList.contains("hidden")) switchView("products");
+        }
+        return on;
+      };
+
       window.sugLoad = async function () {
         var rId = el("restaurant-id") && el("restaurant-id").value;
         if (!rId || !R) return;
         window.sugFillTagSelects();
         el("sug-rows").innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--secondary);">جارِ التحميل...</td></tr>';
         try {
+          if (typeof window.sugApplyVisibility === "function" && !window.sugApplyVisibility()) {
+            el("sug-rows").innerHTML = "";
+            return;
+          }
           var res = await fetch("/api/v1/suggestions/overview?restaurantId=" + encodeURIComponent(rId), { headers: { Authorization: "Bearer " + token } });
           var d = await res.json();
           if (!res.ok) throw new Error(d.message || "فشل التحميل");
