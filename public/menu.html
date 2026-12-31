@@ -2280,9 +2280,10 @@
       }
       .promo-card.track-one { flex: 0 0 100%; max-width: none; }
       .promo-media { position: relative; cursor: zoom-in; background: var(--input-bg); }
-      .promo-media img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+      .promo-media img { display: block; width: 100%; height: auto; max-height: 74vh; object-fit: contain; background: var(--input-bg); }
       .promo-card-body { padding: 14px 14px 16px; }
       .promo-card-meta { font-size: 12.5px; font-weight: 700; color: var(--text-sub); margin-bottom: 11px; }
+      .promo-card-meta.promo-meta-muted { margin-bottom: 0; color: var(--text-sub); font-weight: 600; font-size: 12px; }
       .promo-cta {
         width: 100%; border: 0; border-radius: 14px; padding: 14px; cursor: pointer;
         background: var(--primary); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 900;
@@ -2294,7 +2295,9 @@
       .promo-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
       .promo-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); transition: .25s; }
       .promo-dots i.on { width: 20px; border-radius: 4px; background: var(--primary); }
-      .cat-chip.promo-chip { color: var(--primary); border-color: var(--primary); font-weight: 800; }
+      .cat-chip.promo-chip { color: var(--promo-chip-ink, var(--primary)); border-color: var(--primary); font-weight: 800; }
+      /* الشيب و هو متفعّل: نفس تعبئة باقي الشيبس، بس النص بيتحسب على إضاءة لون المكان */
+      .cat-chip.promo-chip.active { background: var(--primary); border-color: var(--primary); color: var(--promo-chip-fg, #fff); }
 
       /* شيت العرض: الأصناف بأسعارها العادية، من غير أي خصم */
       .promo-lb { position: fixed; inset: 0; z-index: 1400; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(8,8,14,.92); }
@@ -5625,11 +5628,15 @@ function trackOrder(orderId) {
             return '<article class="promo-card' + (cfg.images.length === 1 ? " track-one" : "") + '" data-i="' + i + '">' +
               '<div class="promo-media" data-zoom="' + i + '"><img src="' + esc2(img.url) + '" alt="" loading="lazy"></div>' +
               '<div class="promo-card-body">' +
-                (items.length ? '<div class="promo-card-meta">' + (isEn()
-                  ? items.length + (items.length === 1 ? " item" : " items") + " - at their normal prices"
-                  : items.length + " أصناف بأسعارها العادية") + '</div>' : '') +
-                (items.length ? '<button type="button" class="promo-cta" data-offer="' + i + '">' + SVG_BAG +
-                  '<span>' + (isEn() ? "Order this offer" : "اطلب العرض") + '</span></button>' : '') +
+                (items.length
+                  ? '<div class="promo-card-meta">' + (isEn()
+                      ? items.length + (items.length === 1 ? " item" : " items") + " - at their normal prices"
+                      : items.length + " أصناف بأسعارها العادية") + '</div>' +
+                    '<button type="button" class="promo-cta" data-offer="' + i + '">' + SVG_BAG +
+                    '<span>' + (isEn() ? "Order this offer" : "اطلب العرض") + '</span></button>'
+                  : '<div class="promo-card-meta promo-meta-muted">' + (isEn()
+                      ? "Available in store - not orderable from the menu"
+                      : "العرض متاح في المكان — مش متاح للطلب من المنيو") + '</div>') +
               '</div>' +
             '</article>';
           }).join("");
@@ -5678,6 +5685,18 @@ function trackOrder(orderId) {
             var chip = document.createElement("div");
             chip.className = "cat-chip promo-chip";
             chip.id = "promo-chip";
+            // لون النص على حسب إضاءة لون المكان، عشان يبان سواء اللون غامق أو فاتح
+            (function () {
+              var c = primaryTint();
+              if (!c) return;
+              var lum = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+              if (lum > 0.62) {
+                chip.style.setProperty("--promo-chip-fg", "#161616");
+                chip.style.setProperty("--promo-chip-ink", "rgb(" + Math.round(c.r * 0.45) + "," + Math.round(c.g * 0.45) + "," + Math.round(c.b * 0.45) + ")");
+              } else {
+                chip.style.setProperty("--promo-chip-fg", "#ffffff");
+              }
+            })();
             chip.innerHTML = '<span style="display:flex;align-items:center;justify-content:center;width:24px;height:24px">' + SVG_TAG + '</span><span data-imenu-skip>' + esc2(sectionLabel()) + '</span>';
             chip.addEventListener("click", scrollToPromo);
             catScroll.insertBefore(chip, catScroll.firstChild);
