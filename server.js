@@ -1516,10 +1516,48 @@ function sanitizeOfferBgImages(o) {
   };
 }
 
+// صور المنيو: صور عادية + سطر نص، من غير أي خصم أو حساب سعر.
+// بتتخزن على customUI.menuImages، وبنظفها هنا قبل أي كتابة.
+const MENU_IMAGES_LIMIT = 12;
+const sanitizeMenuImages = (m) => {
+  const src = m && typeof m === "object" && !Array.isArray(m) ? m : {};
+  const str = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+  const seen = {};
+  const images = (Array.isArray(src.images) ? src.images : [])
+    .map((im, i) => {
+      const url = im && typeof im.url === "string" ? im.url.trim() : "";
+      if (!/^https?:\/\//i.test(url)) return null;
+      if (seen[url]) return null;
+      seen[url] = true;
+      const rawId = im && typeof im.id === "string" ? im.id.trim().slice(0, 60) : "";
+      return { id: rawId || "mi_" + i, url };
+    })
+    .filter(Boolean)
+    .slice(0, MENU_IMAGES_LIMIT);
+  return {
+    // مفيش صور = مقفول، حتى لو المفتاح اتبعت مفتوح
+    enabled: src.enabled === true && images.length > 0,
+    title: str(src.title, 80),
+    message: str(src.message, 200),
+    sectionTitle: str(src.sectionTitle, 40) || "العروض",
+    images,
+  };
+};
+
 app.post("/api/v1/offers/upload-bg", protect, upload.single("image"), async (req, res) => {
   try {
     if (!req.file || !req.file.path) return res.status(400).json({ message: "مفيش صورة اتبعتت" });
     ensureOffersColumn().catch(() => {});
+    res.status(200).json({ status: "success", url: req.file.path });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+// رفع صورة من صور المنيو (بوستر عرض). بيرجع لينك الصورة بس، ومفيش أي منطق أسعار هنا.
+app.post("/api/v1/menu-images/upload", protect, restrictTo("owner", "admin"), upload.single("image"), async (req, res) => {
+  try {
+    if (!req.file || !req.file.path) return res.status(400).json({ message: "مفيش صورة اتبعتت" });
     res.status(200).json({ status: "success", url: req.file.path });
   } catch (err) {
     res.status(400).json({ message: err.message });
@@ -1589,6 +1627,14 @@ app.patch("/api/v1/restaurants/:id", protect, createRestaurantWriteGuard(supabas
       const notice = { enabled: updateData.notice.enabled !== false && noticeText.length > 0, text: noticeText };
       delete updateData.notice;
       uiMutations.push((ui) => ({ ...ui, notice }));
+    }
+    if (typeof updateData.menuImages === "string") {
+      try { updateData.menuImages = JSON.parse(updateData.menuImages); } catch (e) { delete updateData.menuImages; }
+    }
+    if (updateData.menuImages && typeof updateData.menuImages === "object") {
+      const menuImages = sanitizeMenuImages(updateData.menuImages);
+      delete updateData.menuImages;
+      uiMutations.push((ui) => ({ ...ui, menuImages }));
     }
     if (updateData.design && typeof updateData.design === "object" && !Array.isArray(updateData.design)) {
       const design = updateData.design;
