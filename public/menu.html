@@ -2257,6 +2257,41 @@
       }
       .pz-btn:active { transform: scale(.97); }
 
+      /* ===== صور المنيو: قسم «العروض» + البوب أب، من غير أي خصم على الأسعار ===== */
+      .promo-sec {
+        position: relative; margin: 18px 0 12px; padding: 16px 14px 16px; border-radius: 22px;
+        background: linear-gradient(180deg, var(--promo-tint, rgba(183,135,40,.10)), transparent 82%);
+        border: 1px dashed var(--promo-line, rgba(183,135,40,.45));
+        overflow: hidden;
+      }
+      .promo-sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+      .promo-sec-badge {
+        width: 40px; height: 40px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+        background: var(--primary); color: #fff; font-size: 16px; box-shadow: 0 10px 18px -10px var(--primary);
+      }
+      .promo-sec-title { font-size: 19px; font-weight: 900; color: var(--sec-title-color); letter-spacing: -.4px; line-height: 1.2; }
+      .promo-sec-sub { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-top: 3px; line-height: 1.55; }
+      .promo-rail {
+        display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+        padding: 2px 2px 6px; margin: 0 -2px; scrollbar-width: none; -ms-overflow-style: none;
+      }
+      .promo-rail::-webkit-scrollbar { display: none; }
+      .promo-shot {
+        position: relative; margin: 0; flex: 0 0 76%; max-width: 300px; scroll-snap-align: center;
+        border-radius: 16px; overflow: hidden; background: var(--card-bg); cursor: zoom-in;
+        box-shadow: 0 18px 30px -22px rgba(0,0,0,.65);
+      }
+      .promo-shot img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+      .promo-shot::after { content: ""; position: absolute; inset: 0; border-radius: 16px; border: 1px solid rgba(255,255,255,.22); pointer-events: none; }
+      .promo-rail.one .promo-shot { flex: 0 0 100%; max-width: none; }
+      .promo-lb { position: fixed; inset: 0; z-index: 1400; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(8,8,14,.92); }
+      .promo-lb.show { display: flex; }
+      .promo-lb img { max-width: 100%; max-height: 84vh; border-radius: 14px; box-shadow: 0 30px 60px -20px #000; }
+      .promo-lb-x {
+        position: absolute; top: 14px; left: 14px; width: 40px; height: 40px; border: 0; border-radius: 50%;
+        background: rgba(255,255,255,.16); color: #fff; font-size: 20px; line-height: 1; cursor: pointer;
+      }
+
       /* ===== كارت العروض الموحّد: كارت واحد لكل أنواع العروض ===== */
       .ofc-ov {
         position: fixed; inset: 0; z-index: 1300; display: none;
@@ -2312,6 +2347,10 @@
       .ofc-hero-fit { background: #fbf3e2; }
       .ofc-hero-fit .ofc-scrim { display: none; }
       .ofc-hero-fit img { object-fit: contain; padding: 14px 16px; }
+      /* بوستر عرض كامل العرض: الصورة هي البطلة، من غير قص */
+      .ofc-hero-full { height: auto; background: #0b0b12; }
+      .ofc-hero-full .ofc-scrim { display: none; }
+      .ofc-hero-full img { width: 100%; height: auto; max-height: 56vh; object-fit: contain; padding: 0; }
       .ofc-scrim {
         position: absolute; inset: 0 0 auto 0; height: 96px; pointer-events: none;
         background: linear-gradient(180deg, rgba(14, 10, 4, .5), rgba(14, 10, 4, 0));
@@ -3339,6 +3378,7 @@
               : (Array.isArray(restaurant.announcements) ? restaurant.announcements : []);
             setTimeout(updateCartUI, 100);
             if (typeof window.initPizzaOffer === "function") window.initPizzaOffer(restaurant);
+            if (typeof window.initMenuImages === "function") window.initMenuImages(restaurant);
 
             if (restaurant.owner && restaurant.owner.isTrial && typeof checkTrialWarning === 'function') {
                  checkTrialWarning({ message: "هذا المنيو يعمل بنسخة تجريبية مؤقتة." });
@@ -3572,6 +3612,7 @@ const clickableAction = !isSoldOut
           container.innerHTML += sectionHTML;
         }
         syncRowControls();
+        if (typeof window.menuImageRender === "function") window.menuImageRender();
       }
       function filterMenu() {
         const query = document
@@ -4978,7 +5019,7 @@ function trackOrder(orderId) {
           const cta = '<button type="button" class="ofc-cta' + (s.quiet ? " ofc-cta-q" : "") + '">' + esc(s.cta) + "</button>";
           if (s.image) {
             return '<div class="ofc-slide ofc-hero-slide">' +
-              '<div class="ofc-hero' + (s.fit ? " ofc-hero-fit" : "") + '"><img src="' + esc(s.image) + '" alt=""><span class="ofc-scrim"></span></div>' +
+              '<div class="ofc-hero' + (s.fit ? " ofc-hero-fit" : "") + (s.full ? " ofc-hero-full" : "") + '"><img src="' + esc(s.image) + '" alt=""><span class="ofc-scrim"></span></div>' +
               '<div class="ofc-body"><h2 class="ofc-title">' + titleHTML(s.title) + "</h2>" +
               (s.message ? '<p class="ofc-msg">' + esc(s.message) + "</p>" : "") +
               chipsHTML(s) + cta + "</div></div>";
@@ -5168,12 +5209,15 @@ function trackOrder(orderId) {
           expiryTimer = setTimeout(refresh, Math.min(next - n + 500, 2147000000));
         }
 
+        window.imenuClosePopup = closePopup;
         window.initOffersPopup = function () {
           ensureDom();
           const list = [];
           activeOffers().forEach((o) => { if (o.showPopup !== false) list.push(offerSlide(o)); });
           const pz = pizzaSlide();
           if (pz) list.push(pz);
+          // صور المنيو: سلايد لكل صورة، بنفس كارت البوب أب، من غير أي خصم
+          if (typeof window.menuImageSlides === "function") (window.menuImageSlides() || []).forEach((s) => list.push(s));
           const an = announcementSlide();
           if (an) list.push(an);
           window.__popupList = list;
@@ -5325,6 +5369,139 @@ function trackOrder(orderId) {
           window.__pizzaCfg = cfg || null;
           if (!cfg) return;
           renderBand(cfg);
+        };
+      })();
+
+      // ===== صور المنيو: بوب أب أول ما المنيو يفتح + قسم «العروض» جواه =====
+      // صور و نص و خلاص: مفيش أي خصم و لا لمسة في أسعار الأصناف أو الأقسام أو المنيو.
+      (function () {
+        var SEEN_KEY = "menu_images_seen_v1";
+        var cfg = null;
+        function esc2(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+        function cfgOf(restaurant) {
+          var m = restaurant && restaurant.customUI && restaurant.customUI.menuImages;
+          if (!m || typeof m !== "object" || m.enabled !== true) return null;
+          var imgs = (Array.isArray(m.images) ? m.images : [])
+            .filter(function (x) { return x && typeof x.url === "string" && /^https?:\/\//i.test(x.url.trim()); })
+            .map(function (x) { return { url: x.url.trim() }; });
+          if (!imgs.length) return null;
+          return {
+            images: imgs,
+            title: String(m.title || "").trim().slice(0, 80),
+            message: String(m.message || "").trim().slice(0, 200),
+            sectionTitle: String(m.sectionTitle || "العروض").trim().slice(0, 40) || "العروض",
+          };
+        }
+        function sectionLabel() {
+          if (!cfg) return "";
+          return (isEn() && cfg.sectionTitle === "العروض") ? "Offers" : cfg.sectionTitle;
+        }
+        // لون القسم مشتق من لون المنيو نفسه، فالاختيارات بتاعت كل مكان بتفضل متطابقة
+        function tintVars(el) {
+          try {
+            var c = (getComputedStyle(document.documentElement).getPropertyValue("--primary") || "").trim();
+            var m = c.match(/^#([0-9a-f]{6})$/i) || c.match(/^#([0-9a-f]{3})$/i);
+            if (!m) return;
+            var h = m[1];
+            if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+            var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+            el.style.setProperty("--promo-tint", "rgba(" + r + "," + g + "," + b + ",.12)");
+            el.style.setProperty("--promo-line", "rgba(" + r + "," + g + "," + b + ",.45)");
+          } catch (e) {}
+        }
+        function scrollToPromo() {
+          var el = document.getElementById("sec-promo-images");
+          if (!el) return;
+          var hh = (document.querySelector(".sticky-header") || {}).offsetHeight || 0;
+          var y = el.getBoundingClientRect().top + window.pageYOffset - hh - 14;
+          window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+          document.querySelectorAll(".cat-chip").forEach(function (c) { c.classList.remove("active"); });
+          var chip = document.getElementById("promo-chip");
+          if (chip) chip.classList.add("active");
+        }
+        function openLightbox(url) {
+          var lb = document.getElementById("promo-lb");
+          if (!lb) {
+            lb = document.createElement("div");
+            lb.className = "promo-lb";
+            lb.id = "promo-lb";
+            lb.innerHTML = '<button type="button" class="promo-lb-x" aria-label="x">&times;</button><img alt="">';
+            document.body.appendChild(lb);
+            lb.addEventListener("click", function (e) {
+              if (e.target === lb || e.target.classList.contains("promo-lb-x")) { lb.classList.remove("show"); document.body.style.overflow = ""; }
+            });
+          }
+          lb.querySelector("img").src = url;
+          lb.classList.add("show");
+          document.body.style.overflow = "hidden";
+        }
+        function renderSection() {
+          var old = document.getElementById("sec-promo-images");
+          if (old && old.parentNode) old.parentNode.removeChild(old);
+          var oldChip = document.getElementById("promo-chip");
+          if (oldChip && oldChip.parentNode) oldChip.parentNode.removeChild(oldChip);
+          if (!cfg) return;
+          var host = document.getElementById("menu-container");
+          if (!host) return;
+          var sec = document.createElement("section");
+          sec.className = "promo-sec";
+          sec.id = "sec-promo-images";
+          tintVars(sec);
+          var shots = cfg.images.map(function (im, i) {
+            return '<figure class="promo-shot" data-i="' + i + '"><img src="' + esc2(im.url) + '" alt="' + esc2(sectionLabel()) + '" loading="lazy"></figure>';
+          }).join("");
+          sec.innerHTML =
+            '<div class="promo-sec-head">' +
+              '<span class="promo-sec-badge"><i class="fas fa-tags"></i></span>' +
+              '<div style="min-width:0">' +
+                '<div class="promo-sec-title" data-imenu-skip>' + esc2(sectionLabel()) + '</div>' +
+                (cfg.message ? '<div class="promo-sec-sub" data-imenu-skip>' + esc2(cfg.message) + '</div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="promo-rail' + (cfg.images.length === 1 ? " one" : "") + '">' + shots + '</div>';
+          host.insertBefore(sec, host.firstChild);
+          Array.prototype.forEach.call(sec.querySelectorAll(".promo-shot"), function (el) {
+            el.addEventListener("click", function () {
+              var i = Number(el.getAttribute("data-i"));
+              var im = cfg.images[i];
+              if (im) openLightbox(im.url);
+            });
+          });
+          var catScroll = document.getElementById("cat-scroll");
+          if (catScroll) {
+            var chip = document.createElement("div");
+            chip.className = "cat-chip";
+            chip.id = "promo-chip";
+            chip.innerHTML = '<span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;font-size:12px"><i class="fas fa-tags"></i></span><span data-imenu-skip>' + esc2(sectionLabel()) + '</span>';
+            chip.addEventListener("click", scrollToPromo);
+            catScroll.insertBefore(chip, catScroll.firstChild);
+          }
+        }
+        function promoSlides() {
+          if (!cfg) return [];
+          var seen = false;
+          try { seen = sessionStorage.getItem(SEEN_KEY) === "1"; } catch (e) {}
+          return cfg.images.map(function (im, i) {
+            return {
+              key: "mi:" + i, seen: seen,
+              pill: isEn() ? "Offers" : "عروض",
+              title: cfg.title || sectionLabel(),
+              message: cfg.message || "",
+              image: im.url, fit: true, full: true,
+              icon: "tag", chips: [], end: 0,
+              cta: isEn() ? "See the offers" : "شوف العروض", quiet: false,
+              mark: function () { try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) {} },
+              onCta: function () { if (typeof window.imenuClosePopup === "function") window.imenuClosePopup(); setTimeout(scrollToPromo, 260); },
+            };
+          });
+        }
+        window.menuImageSlides = promoSlides;
+        window.menuImageScrollTo = scrollToPromo;
+        window.menuImageRender = renderSection;
+        window.initMenuImages = function (restaurant) {
+          cfg = cfgOf(restaurant);
+          window.__menuImagesCfg = cfg;
+          renderSection();
         };
       })();
 

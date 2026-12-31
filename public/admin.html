@@ -1676,6 +1676,9 @@
         <div class="nav-item" onclick="switchView('offers')" id="nav-offers">
           <i class="fas fa-percent"></i> العروض والخصومات
         </div>
+        <div class="nav-item" onclick="switchView('menu-images')" id="nav-menu-images">
+          <i class="fas fa-images"></i> صور المنيو
+        </div>
         <div class="nav-item" onclick="switchView('design')" id="nav-design">
           <i class="fas fa-paint-brush"></i> التصميم
         </div>
@@ -3560,6 +3563,91 @@
           </div>
         </div>
 
+        <style>
+          .mi-list { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+          .mi-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+          @media (max-width: 900px) { .mi-cols { grid-template-columns: 1fr; gap: 6px; } }
+          .mi-item { position: relative; width: 128px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-color); background: var(--surface); }
+          .mi-item img { display: block; width: 100%; height: 128px; object-fit: cover; }
+          .mi-num { position: absolute; top: 6px; right: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: rgba(15,23,42,.72); color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+          .mi-acts { display: flex; border-top: 1px solid var(--border-color); }
+          .mi-acts button { flex: 1; border: 0; background: transparent; color: var(--secondary); padding: 7px 0; cursor: pointer; font-size: 12px; }
+          .mi-acts button:hover { background: var(--input-bg); color: var(--primary); }
+          .mi-acts button.mi-del:hover { color: var(--danger, #dc2626); }
+          .mi-acts button[disabled] { opacity: .3; cursor: default; }
+          .mi-empty { color: #94a3b8; font-size: 12.5px; padding: 14px; border: 1px dashed var(--border-color); border-radius: 14px; width: 100%; text-align: center; }
+          .mi-prev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+          @media (max-width: 780px) { .mi-prev-grid { grid-template-columns: 1fr; } }
+          .mi-prev-lbl { font-size: 12px; font-weight: 800; color: var(--secondary); margin-bottom: 8px; }
+          .mi-pop { position: relative; border-radius: 18px; overflow: hidden; background: var(--input-bg); border: 1px solid var(--border-color); }
+          .mi-pop-pill { position: absolute; top: 10px; left: 10px; background: rgba(15,23,42,.7); color: #fff; font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px; }
+          .mi-pop img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+          .mi-pop-body { padding: 12px 14px 14px; }
+          .mi-pop-t { font-size: 15px; font-weight: 900; color: var(--text, #0f172a); }
+          .mi-pop-m { font-size: 12px; color: var(--secondary); margin-top: 4px; line-height: 1.6; }
+          .mi-pop-btn { margin-top: 10px; width: 100%; border: 0; border-radius: 10px; padding: 10px; background: var(--primary); color: #fff; font-family: inherit; font-weight: 800; font-size: 13px; }
+          .mi-sec-prev { border-radius: 18px; padding: 14px; border: 1px dashed var(--border-color); background: var(--input-bg); }
+          .mi-sec-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+          .mi-sec-badge { width: 32px; height: 32px; border-radius: 10px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+          .mi-sec-t { font-size: 14px; font-weight: 900; color: var(--text, #0f172a); }
+          .mi-sec-s { font-size: 11px; color: var(--secondary); margin-top: 2px; }
+          .mi-sec-rail { display: flex; gap: 8px; overflow: hidden; }
+          .mi-sec-rail img { width: 108px; height: 108px; object-fit: cover; border-radius: 12px; flex: none; }
+        </style>
+
+        <div id="view-menu-images" class="hidden">
+          <div class="card" style="border: 1px solid var(--primary);">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
+              <div style="min-width:0">
+                <h3 style="color:var(--primary);margin:0 0 6px"><i class="fas fa-images"></i> صور المنيو</h3>
+                <div style="color:var(--secondary);font-size:13px;line-height:1.8">
+                  ارفع صور العروض و اكتب النص اللي يظهر معاها. لما المفتاح يتفتح، العميل بيشوف بوب أب أول ما يفتح المنيو، و كمان قسم مستقل جوه المنيو اسمه زي ما تختاره (افتراضي «العروض»).
+                  الصور دي مش بتعمل أي خصم و مش بتلمس أسعار الأصناف و لا الأقسام و لا المنيو.
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+                <label class="toggle-switch"><input type="checkbox" id="mi-enabled" onchange="miSave()"><span class="slider"></span></label>
+                <span id="mi-state" style="font-size:13px;font-weight:800;color:var(--secondary)">مقفول</span>
+              </div>
+            </div>
+            <div id="mi-opts" style="margin-top:16px;display:none">
+              <div class="mi-cols">
+                <div>
+                  <label class="ofr-lbl">نص البوب أب (العنوان)</label>
+                  <input type="text" id="mi-title" maxlength="80" placeholder="عروض رأس السنة" oninput="miPreview()" onchange="miSave()" />
+                  <label class="ofr-lbl">سطر تحت العنوان (اختياري)</label>
+                  <input type="text" id="mi-message" maxlength="200" placeholder="عروض سارية لحد آخر ديسمبر" oninput="miPreview()" onchange="miSave()" />
+                  <label class="ofr-lbl">اسم القسم في المنيو</label>
+                  <input type="text" id="mi-section-title" maxlength="40" placeholder="العروض" onchange="miSave()" />
+                  <div style="font-size:12px;color:#94a3b8;margin-top:10px;line-height:1.8">أول صورة هي اللي تظهر الأول في البوب أب و في القسم. أقصى عدد ١٢ صورة.</div>
+                </div>
+                <div>
+                  <label class="ofr-lbl">الصور (الترتيب هو ترتيب ظهورها)</label>
+                  <div id="mi-list" class="mi-list"></div>
+                  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-outline" onclick="document.getElementById('mi-file').click()" id="mi-add-btn"><i class="fas fa-cloud-upload-alt"></i> أضف صور</button>
+                    <input type="file" id="mi-file" accept="image/*" multiple style="display:none" onchange="miUpload(this)" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="color:var(--primary);margin-top:0"><i class="fas fa-eye"></i> شكلها للعميل</h3>
+            <div class="mi-prev-grid">
+              <div>
+                <div class="mi-prev-lbl">البوب أب أول ما المنيو يفتح</div>
+                <div class="mi-pop" id="mi-pop-prev"></div>
+              </div>
+              <div>
+                <div class="mi-prev-lbl">قسم «العروض» جوه المنيو</div>
+                <div class="mi-sec-prev" id="mi-sec-prev"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
        <div id="view-design" class="hidden">
           <div class="design-container">
             
@@ -4470,6 +4558,7 @@ function switchView(viewName) {
     if(viewName === 'ratings') setTimeout(loadRatings, 100);
     if(viewName === 'offers' && typeof window.ofrRender === 'function') setTimeout(window.ofrRender, 50);
     if(viewName === 'offers' && typeof window.pzOfferLoad === 'function') setTimeout(window.pzOfferLoad, 80);
+    if(viewName === 'menu-images' && typeof window.miLoad === 'function') setTimeout(window.miLoad, 80);
     if(viewName === 'suggestions' && typeof window.sugLoad === 'function') setTimeout(window.sugLoad, 80);
     if(viewName === 'store-page') setTimeout(storePageUpdatePreview, 300);
         Swal.close();
@@ -4477,7 +4566,7 @@ function switchView(viewName) {
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
-const allViews = ["categories", "products", "suggestions", "recipes", "bulk", "orders", "history", "stock", "settings", "staff", "manual-pos", "design", "store-page", "coupons", "accounting", "reservations", "ratings", "my-orders", "offers"];
+const allViews = ["categories", "products", "suggestions", "recipes", "bulk", "orders", "history", "stock", "settings", "staff", "manual-pos", "design", "store-page", "coupons", "accounting", "reservations", "ratings", "my-orders", "offers", "menu-images"];
         
         allViews.forEach((v) => {
             const el = document.getElementById(`view-${v}`);
@@ -11600,6 +11689,138 @@ function calculatePreviewTotals() {
           if (!r.isConfirmed) return;
           var arr = list().slice(); arr.splice(i, 1);
           if (await persist(arr, "تم حذف التنبيه")) { if (editing !== null) resetForm(); window.annRender(); }
+        };
+      })();
+    </script>
+
+    <script>
+      // ===== صور المنيو: صور + نص، بوب أب و قسم في المنيو، من غير أي خصم =====
+      (function () {
+        var MAX = 12;
+        var state = { enabled: false, title: "", message: "", sectionTitle: "العروض", images: [] };
+        function $(id) { return document.getElementById(id); }
+        function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+        function secTitle() { return String(state.sectionTitle || "").trim() || "العروض"; }
+        function rId() { var el = $("restaurant-id"); return el ? el.value : ""; }
+        function stateUI() {
+          var on = $("mi-enabled").checked;
+          $("mi-state").textContent = on ? "شغال" : "مقفول";
+          $("mi-state").style.color = on ? "var(--primary)" : "var(--secondary)";
+          $("mi-opts").style.display = on ? "" : "none";
+        }
+        function renderList() {
+          var box = $("mi-list");
+          if (!state.images.length) { box.innerHTML = '<div class="mi-empty">لسه مفيش صور. اضغط «أضف صور» و اختار البوسترات.</div>'; return; }
+          box.innerHTML = state.images.map(function (im, i) {
+            return '<div class="mi-item">' +
+              '<img src="' + esc(im.url) + '" alt="">' +
+              '<span class="mi-num">' + (i + 1) + '</span>' +
+              '<div class="mi-acts">' +
+                '<button type="button" onclick="miMove(' + i + ',-1)"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>' +
+                '<button type="button" onclick="miMove(' + i + ',1)"' + (i === state.images.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>' +
+                '<button type="button" class="mi-del" onclick="miDelete(' + i + ')"><i class="fas fa-trash"></i></button>' +
+              '</div></div>';
+          }).join("");
+        }
+        window.miPreview = function () {
+          var t = ($("mi-title").value || "").trim();
+          var m = ($("mi-message").value || "").trim();
+          state.sectionTitle = ($("mi-section-title").value || "").trim();
+          var pop = $("mi-pop-prev"), sec = $("mi-sec-prev");
+          var first = state.images[0];
+          pop.innerHTML = !first
+            ? '<div class="mi-empty" style="border:0;padding:26px 14px">ضيف صورة عشان تشوف شكل البوب أب</div>'
+            : '<span class="mi-pop-pill">عرض</span><img src="' + esc(first.url) + '" alt="">' +
+              '<div class="mi-pop-body"><div class="mi-pop-t">' + esc(t || secTitle()) + '</div>' +
+              (m ? '<div class="mi-pop-m">' + esc(m) + '</div>' : '') +
+              '<button type="button" class="mi-pop-btn">شوف العروض</button></div>';
+          sec.innerHTML = '<div class="mi-sec-head"><span class="mi-sec-badge"><i class="fas fa-tags"></i></span>' +
+            '<div><div class="mi-sec-t">' + esc(secTitle()) + '</div>' + (m ? '<div class="mi-sec-s">' + esc(m) + '</div>' : '') + '</div></div>' +
+            '<div class="mi-sec-rail">' + (state.images.length
+              ? state.images.slice(0, 4).map(function (im) { return '<img src="' + esc(im.url) + '" alt="">'; }).join("")
+              : '<div class="mi-empty" style="border:0;padding:18px 10px;font-size:11.5px">مفيش صور لسه</div>') + '</div>';
+        };
+        window.miLoad = async function () {
+          var id = rId();
+          if (!id) return;
+          try {
+            var res = await fetch("/api/v1/restaurants/" + id, { headers: { Authorization: "Bearer " + token } });
+            var d = await res.json();
+            var r = (d && d.data && (d.data.restaurant || d.data)) || {};
+            var m = (r.customUI && r.customUI.menuImages) || {};
+            state = {
+              enabled: m.enabled === true,
+              title: typeof m.title === "string" ? m.title : "",
+              message: typeof m.message === "string" ? m.message : "",
+              sectionTitle: typeof m.sectionTitle === "string" ? m.sectionTitle : "العروض",
+              images: (Array.isArray(m.images) ? m.images : [])
+                .filter(function (x) { return x && typeof x.url === "string" && x.url; })
+                .map(function (x) { return { id: x.id || "", url: x.url }; })
+            };
+            $("mi-enabled").checked = state.enabled;
+            $("mi-title").value = state.title;
+            $("mi-message").value = state.message;
+            $("mi-section-title").value = state.sectionTitle === "العروض" ? "" : state.sectionTitle;
+            renderList(); stateUI(); window.miPreview();
+          } catch (e) {}
+        };
+        window.miSave = async function () {
+          var id = rId();
+          if (!id) return;
+          state.enabled = $("mi-enabled").checked;
+          state.title = ($("mi-title").value || "").trim().slice(0, 80);
+          state.message = ($("mi-message").value || "").trim().slice(0, 200);
+          state.sectionTitle = ($("mi-section-title").value || "").trim().slice(0, 40) || "العروض";
+          if (state.enabled && !state.images.length) {
+            state.enabled = false; $("mi-enabled").checked = false;
+            Swal.fire({ toast: true, position: "top", icon: "info", title: "ضيف صورة الأول عشان المفتاح يشتغل", showConfirmButton: false, timer: 2200 });
+          }
+          if (!state.images.length) { state.enabled = false; $("mi-enabled").checked = false; }
+          stateUI(); window.miPreview();
+          try {
+            var res = await fetch("/api/v1/restaurants/" + id, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+              body: JSON.stringify({ menuImages: { enabled: state.enabled, title: state.title, message: state.message, sectionTitle: state.sectionTitle, images: state.images } })
+            });
+            var d = await res.json().catch(function () { return {}; });
+            if (!res.ok) { Swal.fire("خطأ", d.message || "مقدرتش أحفظ صور المنيو", "error"); return; }
+            Swal.fire({ toast: true, position: "top", icon: "success", title: state.enabled ? "صور المنيو اتفعّلت" : "صور المنيو اتقفلت", showConfirmButton: false, timer: 1500 });
+          } catch (e) { Swal.fire("خطأ", "فشل الاتصال بالسيرفر", "error"); }
+        };
+        window.miUpload = async function (input) {
+          var files = Array.prototype.slice.call((input && input.files) || []);
+          if (!files.length) return;
+          var btn = $("mi-add-btn"), old = btn.innerHTML;
+          btn.disabled = true;
+          for (var i = 0; i < files.length; i++) {
+            if (state.images.length >= MAX) { Swal.fire("الحد الأقصى", "أقصى عدد " + MAX + " صورة", "info"); break; }
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> بيرفع ' + (i + 1) + '/' + files.length;
+            try {
+              var fd = new FormData();
+              fd.append("image", files[i]);
+              var res = await fetch("/api/v1/menu-images/upload", { method: "POST", headers: { Authorization: "Bearer " + token }, body: fd });
+              var d = await res.json().catch(function () { return {}; });
+              if (!res.ok || !d.url) { Swal.fire("خطأ", d.message || "فشل رفع الصورة", "error"); break; }
+              state.images.push({ id: "mi_" + Date.now().toString(36) + i, url: d.url });
+              renderList(); window.miPreview();
+            } catch (e) { Swal.fire("خطأ", "فشل الاتصال بالسيرفر", "error"); break; }
+          }
+          btn.innerHTML = old; btn.disabled = false;
+          if (input) input.value = "";
+          await window.miSave();
+        };
+        window.miMove = function (i, dir) {
+          var j = i + dir;
+          if (j < 0 || j >= state.images.length) return;
+          var t = state.images[i]; state.images[i] = state.images[j]; state.images[j] = t;
+          renderList(); window.miPreview(); window.miSave();
+        };
+        window.miDelete = async function (i) {
+          var r = await Swal.fire({ title: "حذف الصورة؟", icon: "warning", showCancelButton: true, confirmButtonText: "حذف", cancelButtonText: "إلغاء" });
+          if (!r.isConfirmed) return;
+          state.images.splice(i, 1);
+          renderList(); window.miPreview(); window.miSave();
         };
       })();
     </script>
