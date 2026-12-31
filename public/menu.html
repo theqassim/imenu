@@ -2258,39 +2258,76 @@
       .pz-btn:active { transform: scale(.97); }
 
       /* ===== صور المنيو: قسم «العروض» + البوب أب، من غير أي خصم على الأسعار ===== */
-      .promo-sec {
-        position: relative; margin: 18px 0 12px; padding: 16px 14px 16px; border-radius: 22px;
-        background: linear-gradient(180deg, var(--promo-tint, rgba(183,135,40,.10)), transparent 82%);
-        border: 1px dashed var(--promo-line, rgba(183,135,40,.45));
-        overflow: hidden;
+      .promo-sec { margin: 24px 0 30px; }
+      .promo-head { margin: 0 2px 16px; }
+      .promo-kicker {
+        display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 999px;
+        background: var(--promo-soft, rgba(183,135,40,.12)); color: var(--primary);
+        font-size: 11.5px; font-weight: 800; letter-spacing: .2px;
       }
-      .promo-sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-      .promo-sec-badge {
-        width: 40px; height: 40px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center;
-        background: var(--primary); color: #fff; font-size: 16px; box-shadow: 0 10px 18px -10px var(--primary);
+      .promo-kicker svg { width: 12px; height: 12px; }
+      .promo-title { font-size: 23px; font-weight: 900; color: var(--sec-title-color); letter-spacing: -.6px; margin: 12px 0 0; line-height: 1.3; }
+      .promo-sub { font-size: 13px; font-weight: 600; color: var(--text-sub); margin: 7px 0 0; line-height: 1.65; }
+      .promo-track {
+        display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
+        padding: 4px 2px 8px; margin: 0 -2px; scrollbar-width: none; -ms-overflow-style: none;
       }
-      .promo-sec-title { font-size: 19px; font-weight: 900; color: var(--sec-title-color); letter-spacing: -.4px; line-height: 1.2; }
-      .promo-sec-sub { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-top: 3px; line-height: 1.55; }
-      .promo-rail {
-        display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
-        padding: 2px 2px 6px; margin: 0 -2px; scrollbar-width: none; -ms-overflow-style: none;
+      .promo-track::-webkit-scrollbar { display: none; }
+      .promo-card {
+        flex: 0 0 88%; max-width: 340px; scroll-snap-align: center; overflow: hidden;
+        border-radius: 24px; background: var(--card-bg);
+        box-shadow: 0 26px 46px -32px rgba(0,0,0,.6), 0 2px 10px rgba(0,0,0,.05);
       }
-      .promo-rail::-webkit-scrollbar { display: none; }
-      .promo-shot {
-        position: relative; margin: 0; flex: 0 0 76%; max-width: 300px; scroll-snap-align: center;
-        border-radius: 16px; overflow: hidden; background: var(--card-bg); cursor: zoom-in;
-        box-shadow: 0 18px 30px -22px rgba(0,0,0,.65);
+      .promo-card.track-one { flex: 0 0 100%; max-width: none; }
+      .promo-media { position: relative; cursor: zoom-in; background: var(--input-bg); }
+      .promo-media img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
+      .promo-card-body { padding: 14px 14px 16px; }
+      .promo-card-meta { font-size: 12.5px; font-weight: 700; color: var(--text-sub); margin-bottom: 11px; }
+      .promo-cta {
+        width: 100%; border: 0; border-radius: 14px; padding: 14px; cursor: pointer;
+        background: var(--primary); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 900;
+        display: flex; align-items: center; justify-content: center; gap: 9px;
+        box-shadow: 0 18px 28px -20px var(--primary);
       }
-      .promo-shot img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
-      .promo-shot::after { content: ""; position: absolute; inset: 0; border-radius: 16px; border: 1px solid rgba(255,255,255,.22); pointer-events: none; }
-      .promo-rail.one .promo-shot { flex: 0 0 100%; max-width: none; }
+      .promo-cta:active { transform: scale(.985); }
+      .promo-cta svg { width: 17px; height: 17px; }
+      .promo-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+      .promo-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border); transition: .25s; }
+      .promo-dots i.on { width: 20px; border-radius: 4px; background: var(--primary); }
+      .cat-chip.promo-chip { color: var(--primary); border-color: var(--primary); font-weight: 800; }
+
+      /* شيت العرض: الأصناف بأسعارها العادية، من غير أي خصم */
       .promo-lb { position: fixed; inset: 0; z-index: 1400; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(8,8,14,.92); }
       .promo-lb.show { display: flex; }
       .promo-lb img { max-width: 100%; max-height: 84vh; border-radius: 14px; box-shadow: 0 30px 60px -20px #000; }
-      .promo-lb-x {
-        position: absolute; top: 14px; left: 14px; width: 40px; height: 40px; border: 0; border-radius: 50%;
-        background: rgba(255,255,255,.16); color: #fff; font-size: 20px; line-height: 1; cursor: pointer;
+      .promo-lb-x { position: absolute; top: 14px; left: 14px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+      .promo-back { position: fixed; inset: 0; z-index: 1290; background: rgba(10,10,16,.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .25s; }
+      .promo-back.show { opacity: 1; pointer-events: auto; }
+      .promo-sheet {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 1300; max-height: 88vh; display: flex; flex-direction: column;
+        background: var(--card-bg); color: var(--text-main); border-radius: 26px 26px 0 0;
+        box-shadow: 0 -24px 60px -24px rgba(0,0,0,.45);
+        transform: translateY(102%); transition: transform .32s cubic-bezier(.2,.9,.3,1);
       }
+      .promo-sheet.show { transform: none; }
+      .promo-grab { width: 44px; height: 4px; border-radius: 99px; background: var(--border); margin: 10px auto 6px; flex: none; }
+      .promo-sheet-head { display: flex; align-items: center; gap: 12px; padding: 6px 16px 14px; border-bottom: 1px solid var(--border); flex: none; }
+      .promo-sheet-thumb { width: 54px; height: 54px; border-radius: 14px; object-fit: cover; flex: none; background: var(--input-bg); }
+      .promo-sheet-t { font-size: 16px; font-weight: 900; letter-spacing: -.3px; }
+      .promo-sheet-s { font-size: 12px; font-weight: 600; color: var(--text-sub); margin-top: 3px; }
+      .promo-sheet-x { margin-inline-start: auto; width: 34px; height: 34px; flex: none; border-radius: 50%; border: 1px solid var(--border); background: transparent; color: var(--text-sub); font-size: 17px; line-height: 1; cursor: pointer; }
+      .promo-list { overflow: auto; padding: 4px 14px; }
+      .promo-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+      .promo-row:last-child { border-bottom: 0; }
+      .promo-row-img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; flex: none; background: var(--input-bg); }
+      .promo-row-n { flex: 1; min-width: 0; font-size: 14px; font-weight: 800; line-height: 1.4; }
+      .promo-row-cat { font-size: 11px; font-weight: 600; color: var(--text-sub); margin-top: 2px; }
+      .promo-row-p { font-size: 13.5px; font-weight: 900; color: var(--primary); white-space: nowrap; }
+      .promo-row-add { width: 34px; height: 34px; flex: none; border: 0; border-radius: 11px; cursor: pointer; background: var(--promo-soft, rgba(183,135,40,.12)); color: var(--primary); font-size: 16px; display: flex; align-items: center; justify-content: center; }
+      .promo-row-add svg { width: 15px; height: 15px; }
+      .promo-row-add.done { background: var(--primary); color: #fff; }
+      .promo-foot { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); flex: none; }
+      .promo-foot-note { font-size: 11.5px; font-weight: 600; color: var(--text-sub); text-align: center; margin-top: 9px; line-height: 1.6; }
 
       /* ===== كارت العروض الموحّد: كارت واحد لكل أنواع العروض ===== */
       .ofc-ov {
@@ -5372,18 +5409,32 @@ function trackOrder(orderId) {
         };
       })();
 
-      // ===== صور المنيو: بوب أب أول ما المنيو يفتح + قسم «العروض» جواه =====
-      // صور و نص و خلاص: مفيش أي خصم و لا لمسة في أسعار الأصناف أو الأقسام أو المنيو.
+      // ===== صور المنيو: قسم «العروض» + بوب أب، و كل عرض متوصّل بأصنافه =====
+      // الصور و النص و الأصناف و خلاص: مفيش أي خصم و لا لمسة في أسعار الأصناف أو الأقسام أو المنيو.
       (function () {
         var SEEN_KEY = "menu_images_seen_v1";
+        var SVG_TAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 12.6 21.4a2 2 0 0 1-2.8 0l-7.2-7.2A2 2 0 0 1 2 12.8V4a2 2 0 0 1 2-2h8.8a2 2 0 0 1 1.4.6l6.4 6.4a2 2 0 0 1 0 2.4z"/><circle cx="7.5" cy="7.5" r="1.4"/></svg>';
+        var SVG_BAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1.2 12.2a1.8 1.8 0 0 1-1.8 2H6.6a1.8 1.8 0 0 1-1.8-2z"/><path d="M9 8V6.4A3 3 0 0 1 12 3.4a3 3 0 0 1 3 3V8"/></svg>';
+        var SVG_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+        var SVG_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.6 5.2 5.2L20 6.6"/></svg>';
         var cfg = null;
+        var sheetIndex = -1;
+
         function esc2(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+        function money(p) { return (Number(p) || 0) + (isEn() ? " EGP" : " ج.م"); }
+        function canOrderHere() { try { return storeSettings.mode !== "view_only"; } catch (e) { return false; } }
+
         function cfgOf(restaurant) {
           var m = restaurant && restaurant.customUI && restaurant.customUI.menuImages;
           if (!m || typeof m !== "object" || m.enabled !== true) return null;
           var imgs = (Array.isArray(m.images) ? m.images : [])
             .filter(function (x) { return x && typeof x.url === "string" && /^https?:\/\//i.test(x.url.trim()); })
-            .map(function (x) { return { url: x.url.trim() }; });
+            .map(function (x) {
+              return {
+                url: x.url.trim(),
+                productIds: (Array.isArray(x.productIds) ? x.productIds : []).filter(function (v) { return typeof v === "string" && v; }),
+              };
+            });
           if (!imgs.length) return null;
           return {
             images: imgs,
@@ -5396,18 +5447,32 @@ function trackOrder(orderId) {
           if (!cfg) return "";
           return (isEn() && cfg.sectionTitle === "العروض") ? "Offers" : cfg.sectionTitle;
         }
-        // لون القسم مشتق من لون المنيو نفسه، فالاختيارات بتاعت كل مكان بتفضل متطابقة
-        function tintVars(el) {
+        function menuIndex() {
+          var list = (typeof productsData !== "undefined" && Array.isArray(productsData)) ? productsData : (window.__rawMenu || []);
+          var map = {};
+          (list || []).forEach(function (p) { if (p && p._id) map[p._id] = p; });
+          return map;
+        }
+        function itemsOf(img, map) {
+          if (!img) return [];
+          map = map || menuIndex();
+          return (img.productIds || []).map(function (id) { return map[id]; }).filter(function (p) { return p && p.isAvailable !== false; });
+        }
+        function primaryTint() {
           try {
             var c = (getComputedStyle(document.documentElement).getPropertyValue("--primary") || "").trim();
             var m = c.match(/^#([0-9a-f]{6})$/i) || c.match(/^#([0-9a-f]{3})$/i);
-            if (!m) return;
+            if (!m) return null;
             var h = m[1];
             if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-            var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-            el.style.setProperty("--promo-tint", "rgba(" + r + "," + g + "," + b + ",.12)");
-            el.style.setProperty("--promo-line", "rgba(" + r + "," + g + "," + b + ",.45)");
-          } catch (e) {}
+            return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+          } catch (e) { return null; }
+        }
+        function tint(el) {
+          var c = primaryTint();
+          if (!c || !el) return;
+          el.style.setProperty("--promo-soft", "rgba(" + c.r + "," + c.g + "," + c.b + ",.12)");
+          el.style.setProperty("--promo-line", "rgba(" + c.r + "," + c.g + "," + c.b + ",.4)");
         }
         function scrollToPromo() {
           var el = document.getElementById("sec-promo-images");
@@ -5425,16 +5490,123 @@ function trackOrder(orderId) {
             lb = document.createElement("div");
             lb.className = "promo-lb";
             lb.id = "promo-lb";
-            lb.innerHTML = '<button type="button" class="promo-lb-x" aria-label="x">&times;</button><img alt="">';
+            lb.innerHTML = '<button type="button" class="promo-lb-x" aria-label="close">&times;</button><img alt="">';
             document.body.appendChild(lb);
             lb.addEventListener("click", function (e) {
-              if (e.target === lb || e.target.classList.contains("promo-lb-x")) { lb.classList.remove("show"); document.body.style.overflow = ""; }
+              if (e.target === lb || e.target.classList.contains("promo-lb-x")) {
+                lb.classList.remove("show");
+                if (!document.querySelector(".promo-sheet.show")) document.body.style.overflow = "";
+              }
             });
           }
           lb.querySelector("img").src = url;
           lb.classList.add("show");
           document.body.style.overflow = "hidden";
         }
+
+        // ---------- شيت العرض: الأصناف بأسعارها العادية ----------
+        function ensureSheet() {
+          var sh = document.getElementById("promo-sheet");
+          if (sh) return sh;
+          var back = document.createElement("div");
+          back.className = "promo-back";
+          back.id = "promo-back";
+          back.addEventListener("click", closeOffer);
+          document.body.appendChild(back);
+
+          sh = document.createElement("div");
+          sh.className = "promo-sheet";
+          sh.id = "promo-sheet";
+          sh.innerHTML =
+            '<div class="promo-grab"></div>' +
+            '<div class="promo-sheet-head">' +
+              '<img class="promo-sheet-thumb" alt="">' +
+              '<div style="min-width:0"><div class="promo-sheet-t"></div><div class="promo-sheet-s"></div></div>' +
+              '<button type="button" class="promo-sheet-x" aria-label="close">&times;</button>' +
+            '</div>' +
+            '<div class="promo-list" id="promo-sheet-list"></div>' +
+            '<div class="promo-foot" id="promo-sheet-foot"></div>';
+          document.body.appendChild(sh);
+          sh.querySelector(".promo-sheet-x").addEventListener("click", closeOffer);
+          tint(sh);
+          return sh;
+        }
+        function closeOffer() {
+          var sh = document.getElementById("promo-sheet");
+          var back = document.getElementById("promo-back");
+          if (sh) sh.classList.remove("show");
+          if (back) back.classList.remove("show");
+          sheetIndex = -1;
+          var lb = document.getElementById("promo-lb");
+          if (!lb || !lb.classList.contains("show")) document.body.style.overflow = "";
+        }
+        function openOffer(i) {
+          if (!cfg) return;
+          var img = cfg.images[i];
+          if (!img) return;
+          var items = itemsOf(img);
+          if (!items.length) return;
+          var sh = ensureSheet();
+          sheetIndex = i;
+          var t = (isEn() && cfg.sectionTitle === "العروض") ? "Offers" : cfg.sectionTitle;
+          sh.querySelector(".promo-sheet-thumb").src = img.url;
+          sh.querySelector(".promo-sheet-t").textContent = cfg.title || t;
+          sh.querySelector(".promo-sheet-s").textContent = isEn()
+            ? items.length + (items.length === 1 ? " item" : " items") + " in this offer"
+            : items.length + " أصناف في العرض";
+          var list = document.getElementById("promo-sheet-list");
+          list.innerHTML = items.map(function (p) {
+            var name = (isEn() && p.name && p.name.en) ? p.name.en : (p.name && p.name.ar) || p.name || "";
+            var sizes = Array.isArray(p.sizes) ? p.sizes.filter(function (z) { return z && !z.soldOut; }) : [];
+            var price = p.price;
+            var priceTxt = money(price);
+            if (sizes.length) {
+              var min = null;
+              sizes.forEach(function (z) { var v = Number(z.price); if (isFinite(v) && (min === null || v < min)) min = v; });
+              priceTxt = (isEn() ? "From " : "من ") + money(min === null ? price : min);
+            }
+            return '<div class="promo-row">' +
+              (p.image ? '<img class="promo-row-img" src="' + esc2(p.image) + '" alt="" loading="lazy">' : '<div class="promo-row-img"></div>') +
+              '<div class="promo-row-n">' + esc2(name) +
+                '<div class="promo-row-cat">' + esc2(p.category || "") + '</div>' +
+              '</div>' +
+              '<div class="promo-row-p">' + esc2(priceTxt) + '</div>' +
+              (canOrderHere() ? '<button type="button" class="promo-row-add" data-add="' + esc2(p._id) + '" aria-label="add">' + SVG_PLUS + '</button>' : '') +
+            '</div>';
+          }).join("");
+          Array.prototype.forEach.call(list.querySelectorAll("[data-add]"), function (btn) {
+            btn.addEventListener("click", function () {
+              var id = btn.getAttribute("data-add");
+              try { addToCart(id); } catch (e) {}
+              btn.innerHTML = SVG_CHECK;
+              btn.classList.add("done");
+              setTimeout(function () { btn.innerHTML = SVG_PLUS; btn.classList.remove("done"); }, 1300);
+            });
+          });
+          var foot = document.getElementById("promo-sheet-foot");
+          var allSingle = items.every(function (p) { return !(Array.isArray(p.sizes) && p.sizes.length); });
+          if (canOrderHere() && allSingle) {
+            foot.innerHTML = '<button type="button" class="promo-cta" id="promo-add-all">' + SVG_BAG +
+              '<span>' + (isEn() ? "Add all to cart" : "أضف كل الأصناف للسلة") + '</span></button>' +
+              '<div class="promo-foot-note">' + (isEn() ? "Normal prices. No discount applied." : "الأسعار عادية زي ما هي، مفيش أي خصم.") + '</div>';
+            document.getElementById("promo-add-all").addEventListener("click", function () {
+              var btn = this;
+              items.forEach(function (p) { try { addToCart(p._id); } catch (e) {} });
+              btn.querySelector("span").textContent = isEn() ? "Added to cart" : "اتضاف للسلة";
+              btn.style.opacity = ".75";
+              setTimeout(function () { btn.querySelector("span").textContent = isEn() ? "Add all to cart" : "أضف كل الأصناف للسلة"; btn.style.opacity = ""; }, 1500);
+            });
+          } else {
+            foot.innerHTML = '<div class="promo-foot-note">' + (isEn()
+              ? "Prices are the menu prices. Some items have sizes - pick the size from the item."
+              : "الأسعار هي أسعار المنيو زي ما هي. بعض الأصناف ليها أحجام — اختار الحجم من الصنف.") + '</div>';
+          }
+          document.getElementById("promo-back").classList.add("show");
+          sh.classList.add("show");
+          document.body.style.overflow = "hidden";
+        }
+
+        // ---------- القسم نفسه ----------
         function renderSection() {
           var old = document.getElementById("sec-promo-images");
           if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -5443,45 +5615,83 @@ function trackOrder(orderId) {
           if (!cfg) return;
           var host = document.getElementById("menu-container");
           if (!host) return;
+          var map = menuIndex();
           var sec = document.createElement("section");
           sec.className = "promo-sec";
           sec.id = "sec-promo-images";
-          tintVars(sec);
-          var shots = cfg.images.map(function (im, i) {
-            return '<figure class="promo-shot" data-i="' + i + '"><img src="' + esc2(im.url) + '" alt="' + esc2(sectionLabel()) + '" loading="lazy"></figure>';
+          tint(sec);
+          var cards = cfg.images.map(function (img, i) {
+            var items = itemsOf(img, map);
+            return '<article class="promo-card' + (cfg.images.length === 1 ? " track-one" : "") + '" data-i="' + i + '">' +
+              '<div class="promo-media" data-zoom="' + i + '"><img src="' + esc2(img.url) + '" alt="" loading="lazy"></div>' +
+              '<div class="promo-card-body">' +
+                (items.length ? '<div class="promo-card-meta">' + (isEn()
+                  ? items.length + (items.length === 1 ? " item" : " items") + " - at their normal prices"
+                  : items.length + " أصناف بأسعارها العادية") + '</div>' : '') +
+                (items.length ? '<button type="button" class="promo-cta" data-offer="' + i + '">' + SVG_BAG +
+                  '<span>' + (isEn() ? "Order this offer" : "اطلب العرض") + '</span></button>' : '') +
+              '</div>' +
+            '</article>';
           }).join("");
           sec.innerHTML =
-            '<div class="promo-sec-head">' +
-              '<span class="promo-sec-badge"><i class="fas fa-tags"></i></span>' +
-              '<div style="min-width:0">' +
-                '<div class="promo-sec-title" data-imenu-skip>' + esc2(sectionLabel()) + '</div>' +
-                (cfg.message ? '<div class="promo-sec-sub" data-imenu-skip>' + esc2(cfg.message) + '</div>' : '') +
-              '</div>' +
+            '<div class="promo-head">' +
+              '<span class="promo-kicker">' + SVG_TAG + '<span data-imenu-skip>' + esc2(isEn() ? "Offers" : "عروض") + '</span></span>' +
+              (cfg.title ? '<h2 class="promo-title" data-imenu-skip>' + esc2(cfg.title) + '</h2>' : '') +
+              (cfg.message ? '<p class="promo-sub" data-imenu-skip>' + esc2(cfg.message) + '</p>' : '') +
             '</div>' +
-            '<div class="promo-rail' + (cfg.images.length === 1 ? " one" : "") + '">' + shots + '</div>';
+            '<div class="promo-track">' + cards + '</div>' +
+            (cfg.images.length > 1 ? '<div class="promo-dots">' + cfg.images.map(function (_, i) { return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join("") + '</div>' : '');
           host.insertBefore(sec, host.firstChild);
-          Array.prototype.forEach.call(sec.querySelectorAll(".promo-shot"), function (el) {
-            el.addEventListener("click", function () {
-              var i = Number(el.getAttribute("data-i"));
-              var im = cfg.images[i];
-              if (im) openLightbox(im.url);
+          Array.prototype.forEach.call(sec.querySelectorAll("[data-offer]"), function (btn) {
+            btn.addEventListener("click", function (e) {
+              e.stopPropagation();
+              openOffer(Number(btn.getAttribute("data-offer")));
             });
           });
+          Array.prototype.forEach.call(sec.querySelectorAll("[data-zoom]"), function (m) {
+            m.addEventListener("click", function () {
+              var i = Number(m.getAttribute("data-zoom"));
+              var img = cfg.images[i];
+              if (!img) return;
+              if (itemsOf(img, map).length) openOffer(i);
+              else openLightbox(img.url);
+            });
+          });
+          var track = sec.querySelector(".promo-track");
+          var dots = sec.querySelectorAll(".promo-dots i");
+          if (track && dots.length) {
+            var syncDots = function () {
+              var tr = track.getBoundingClientRect();
+              var mid = tr.left + tr.width / 2, best = 0, bestD = Infinity;
+              Array.prototype.forEach.call(track.querySelectorAll(".promo-card"), function (c, k) {
+                var r = c.getBoundingClientRect();
+                var d = Math.abs((r.left + r.width / 2) - mid);
+                if (d < bestD) { bestD = d; best = k; }
+              });
+              Array.prototype.forEach.call(dots, function (d, k) { d.classList.toggle("on", k === best); });
+            };
+            track.addEventListener("scroll", syncDots, { passive: true });
+            syncDots();
+          }
           var catScroll = document.getElementById("cat-scroll");
           if (catScroll) {
             var chip = document.createElement("div");
-            chip.className = "cat-chip";
+            chip.className = "cat-chip promo-chip";
             chip.id = "promo-chip";
-            chip.innerHTML = '<span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;font-size:12px"><i class="fas fa-tags"></i></span><span data-imenu-skip>' + esc2(sectionLabel()) + '</span>';
+            chip.innerHTML = '<span style="display:flex;align-items:center;justify-content:center;width:24px;height:24px">' + SVG_TAG + '</span><span data-imenu-skip>' + esc2(sectionLabel()) + '</span>';
             chip.addEventListener("click", scrollToPromo);
             catScroll.insertBefore(chip, catScroll.firstChild);
           }
         }
+
+        // ---------- البوب أب ----------
         function promoSlides() {
           if (!cfg) return [];
           var seen = false;
           try { seen = sessionStorage.getItem(SEEN_KEY) === "1"; } catch (e) {}
+          var map = menuIndex();
           return cfg.images.map(function (im, i) {
+            var items = itemsOf(im, map);
             return {
               key: "mi:" + i, seen: seen,
               pill: isEn() ? "Offers" : "عروض",
@@ -5489,12 +5699,20 @@ function trackOrder(orderId) {
               message: cfg.message || "",
               image: im.url, fit: true, full: true,
               icon: "tag", chips: [], end: 0,
-              cta: isEn() ? "See the offers" : "شوف العروض", quiet: false,
+              cta: items.length ? (isEn() ? "Order this offer" : "اطلب العرض") : (isEn() ? "See the offers" : "شوف العروض"),
+              quiet: false,
               mark: function () { try { sessionStorage.setItem(SEEN_KEY, "1"); } catch (e) {} },
-              onCta: function () { if (typeof window.imenuClosePopup === "function") window.imenuClosePopup(); setTimeout(scrollToPromo, 260); },
+              onCta: function () {
+                if (typeof window.imenuClosePopup === "function") window.imenuClosePopup();
+                setTimeout(function () {
+                  if (items.length) openOffer(i);
+                  else scrollToPromo();
+                }, 280);
+              },
             };
           });
         }
+
         window.menuImageSlides = promoSlides;
         window.menuImageScrollTo = scrollToPromo;
         window.menuImageRender = renderSection;
@@ -5503,6 +5721,10 @@ function trackOrder(orderId) {
           window.__menuImagesCfg = cfg;
           renderSection();
         };
+        window.addEventListener("imenu-lang-changed", function () {
+          closeOffer();
+          renderSection();
+        });
       })();
 
       // ===== صفحة الصنف: تفاصيل + بلوك «بيتباع معاه» =====

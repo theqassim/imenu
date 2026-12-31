@@ -1530,7 +1530,12 @@ const sanitizeMenuImages = (m) => {
       if (seen[url]) return null;
       seen[url] = true;
       const rawId = im && typeof im.id === "string" ? im.id.trim().slice(0, 60) : "";
-      return { id: rawId || "mi_" + i, url };
+      const productIds = (Array.isArray(im && im.productIds) ? im.productIds : [])
+        .filter((v) => typeof v === "string" && v.trim())
+        .map((v) => v.trim().slice(0, 80))
+        .filter((v, k, arr) => arr.indexOf(v) === k)
+        .slice(0, 60);
+      return { id: rawId || "mi_" + i, url, productIds };
     })
     .filter(Boolean)
     .slice(0, MENU_IMAGES_LIMIT);

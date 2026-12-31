@@ -3565,6 +3565,39 @@
 
         <style>
           .mi-list { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+          .mi-drop { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 2px dashed var(--border-color); border-radius: 16px; cursor: pointer; transition: .2s; background: var(--input-bg); }
+          .mi-drop:hover, .mi-drop.over { border-color: var(--primary); background: rgba(99,102,241,.06); }
+          .mi-drop-ic { width: 46px; height: 46px; border-radius: 14px; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+          .mi-drop-t { font-size: 14.5px; font-weight: 900; color: var(--text, #0f172a); }
+          .mi-drop-s { font-size: 12px; color: var(--secondary); margin-top: 3px; line-height: 1.7; }
+          .mi-drop.has { padding: 12px 16px; }
+          .mi-drop.has .mi-drop-ic { width: 36px; height: 36px; border-radius: 11px; font-size: 14px; }
+          .mi-drop.has .mi-drop-t { font-size: 13px; }
+          .mi-prev-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 30px 18px; border: 2px dashed var(--border-color); border-radius: 18px; background: var(--input-bg); cursor: pointer; text-align: center; }
+          .mi-prev-empty i { font-size: 20px; color: var(--primary); }
+          .mi-prev-empty b { font-size: 13px; }
+          .mi-prev-empty span { font-size: 11.5px; color: var(--secondary); }
+          .mi-item.sel { outline: 2px solid var(--primary); outline-offset: 1px; }
+          .mi-item-count { position: absolute; bottom: 34px; left: 6px; right: 6px; background: rgba(15,23,42,.72); color: #fff; font-size: 10.5px; font-weight: 800; border-radius: 8px; padding: 3px 6px; text-align: center; }
+          .mi-item-count.none { background: rgba(220,38,38,.82); }
+          .mi-items { margin-top: 18px; border-top: 1px solid var(--border-color); padding-top: 14px; }
+          .mi-items-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+          .mi-items-head img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
+          .mi-items-t { font-size: 13.5px; font-weight: 800; color: var(--text, #0f172a); }
+          .mi-items-s { font-size: 11.5px; color: var(--secondary); margin-top: 2px; }
+          .mi-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+          .mi-chip { display: inline-flex; align-items: center; gap: 7px; background: rgba(99,102,241,.10); color: var(--primary); border-radius: 999px; padding: 5px 10px 5px 6px; font-size: 12px; font-weight: 800; }
+          .mi-chip button { border: 0; background: transparent; color: var(--primary); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; opacity: .7; }
+          .mi-chip button:hover { opacity: 1; }
+          .mi-chips-empty { font-size: 12px; color: #94a3b8; }
+          .mi-items-list { max-height: 320px; overflow: auto; border: 1px solid var(--border-color); border-radius: 14px; padding: 6px 10px; }
+          .mi-cat { font-size: 11px; font-weight: 800; color: var(--primary); padding: 8px 2px 4px; }
+          .mi-prod { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--border-color); font-size: 13px; }
+          .mi-prod:last-child { border-bottom: 0; }
+          .mi-prod input { width: 16px; height: 16px; accent-color: var(--primary); }
+          .mi-prod-n { flex: 1; min-width: 0; font-weight: 700; }
+          .mi-prod-p { font-size: 12px; color: var(--secondary); white-space: nowrap; }
+          .mi-prod-empty { color: #94a3b8; font-size: 12.5px; padding: 16px; text-align: center; }
           .mi-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
           @media (max-width: 900px) { .mi-cols { grid-template-columns: 1fr; gap: 6px; } }
           .mi-item { position: relative; width: 128px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-color); background: var(--surface); }
@@ -3610,7 +3643,24 @@
                 <span id="mi-state" style="font-size:13px;font-weight:800;color:var(--secondary)">مقفول</span>
               </div>
             </div>
-            <div id="mi-opts" style="margin-top:16px;display:none">
+            <div id="mi-upload" style="margin-top:18px">
+              <div class="mi-drop" id="mi-drop" onclick="document.getElementById('mi-file').click()">
+                <span class="mi-drop-ic"><i class="fas fa-cloud-upload-alt"></i></span>
+                <div>
+                  <div class="mi-drop-t">أضف صور العروض</div>
+                  <div class="mi-drop-s">اسحب الصور هنا أو دوس عشان تختارها — صور من جهازك، و الترتيب هو ترتيب ظهورها</div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('mi-file').click()" id="mi-add-btn"><i class="fas fa-cloud-upload-alt"></i> أضف صور</button>
+                <span id="mi-count" style="font-size:12px;color:var(--secondary);font-weight:700"></span>
+                <input type="file" id="mi-file" accept="image/*" multiple style="display:none" onchange="miUpload(this)" />
+              </div>
+              <div id="mi-list" class="mi-list" style="margin-top:14px"></div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:10px;line-height:1.8">دوس على أي صورة عشان تختار الأصناف اللي بتعرضها. العميل بيدوس على العرض فيلاقي الأصناف دي بأسعارها العادية و يضيفها للسلة.</div>
+            </div>
+
+            <div id="mi-opts" style="margin-top:18px;border-top:1px solid var(--border-color);padding-top:16px">
               <div class="mi-cols">
                 <div>
                   <label class="ofr-lbl">نص البوب أب (العنوان)</label>
@@ -3621,14 +3671,15 @@
                   <input type="text" id="mi-section-title" maxlength="40" placeholder="العروض" onchange="miSave()" />
                   <div style="font-size:12px;color:#94a3b8;margin-top:10px;line-height:1.8">أول صورة هي اللي تظهر الأول في البوب أب و في القسم. أقصى عدد ١٢ صورة.</div>
                 </div>
-                <div>
-                  <label class="ofr-lbl">الصور (الترتيب هو ترتيب ظهورها)</label>
-                  <div id="mi-list" class="mi-list"></div>
-                  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-                    <button type="button" class="btn btn-outline" onclick="document.getElementById('mi-file').click()" id="mi-add-btn"><i class="fas fa-cloud-upload-alt"></i> أضف صور</button>
-                    <input type="file" id="mi-file" accept="image/*" multiple style="display:none" onchange="miUpload(this)" />
-                  </div>
+              </div>
+              <div class="mi-items" id="mi-items-wrap" style="display:none">
+                <div class="mi-items-head">
+                  <img id="mi-items-thumb" alt="">
+                  <div style="min-width:0"><div class="mi-items-t">أصناف العرض <span id="mi-items-num"></span></div><div class="mi-items-s" id="mi-items-sub"></div></div>
                 </div>
+                <div id="mi-items-picked" class="mi-chips"></div>
+                <input type="text" id="mi-items-search" placeholder="دوّر على صنف بالاسم" oninput="miItemsRender()" style="margin-top:10px" />
+                <div class="mi-items-list" id="mi-items-list" style="margin-top:10px"></div>
               </div>
             </div>
           </div>
@@ -11697,24 +11748,39 @@ function calculatePreviewTotals() {
       // ===== صور المنيو: صور + نص، بوب أب و قسم في المنيو، من غير أي خصم =====
       (function () {
         var MAX = 12;
-        var state = { enabled: false, title: "", message: "", sectionTitle: "العروض", images: [] };
+        var state = { enabled: false, title: "", message: "", sectionTitle: "العروض", images: [], products: [], sel: 0 };
         function $(id) { return document.getElementById(id); }
         function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
         function secTitle() { return String(state.sectionTitle || "").trim() || "العروض"; }
         function rId() { var el = $("restaurant-id"); return el ? el.value : ""; }
         function stateUI() {
-          var on = $("mi-enabled").checked;
-          $("mi-state").textContent = on ? "شغال" : "مقفول";
-          $("mi-state").style.color = on ? "var(--primary)" : "var(--secondary)";
-          $("mi-opts").style.display = on ? "" : "none";
+          var has = state.images.length > 0;
+          var on = $("mi-enabled").checked && has;
+          var sw = $("mi-enabled");
+          sw.disabled = !has;
+          sw.parentNode.style.opacity = has ? "1" : ".45";
+          $("mi-state").textContent = !has ? "يتفتح بعد أول صورة" : (on ? "شغال" : "مقفول");
+          $("mi-state").style.color = (has && on) ? "var(--primary)" : "var(--secondary)";
+          var drop = $("mi-drop");
+          if (drop) {
+            drop.classList.toggle("has", has);
+            drop.querySelector(".mi-drop-t").textContent = has ? "أضف صور تانية" : "أضف صور العروض";
+            drop.querySelector(".mi-drop-s").textContent = has
+              ? "اسحب الصور هنا أو دوس عشان تختارها — الترتيب هو ترتيب ظهورها"
+              : "ارفع أول صورة عشان تقدر تفتح المفتاح و تكتب نص العرض";
+          }
+          var cnt = $("mi-count");
+          if (cnt) cnt.textContent = has ? (state.images.length + " صورة" + (state.images.length === 1 ? "" : "")) : "";
         }
         function renderList() {
           var box = $("mi-list");
-          if (!state.images.length) { box.innerHTML = '<div class="mi-empty">لسه مفيش صور. اضغط «أضف صور» و اختار البوسترات.</div>'; return; }
+          if (!state.images.length) { box.innerHTML = ''; return; }
           box.innerHTML = state.images.map(function (im, i) {
-            return '<div class="mi-item">' +
+            var n = (im.productIds || []).length;
+            return '<div class="mi-item' + (i === state.sel ? ' sel' : '') + '" onclick="miSelect(' + i + ')">' +
               '<img src="' + esc(im.url) + '" alt="">' +
               '<span class="mi-num">' + (i + 1) + '</span>' +
+              '<span class="mi-item-count' + (n ? '' : ' none') + '">' + (n ? n + ' صنف' : 'من غير أصناف') + '</span>' +
               '<div class="mi-acts">' +
                 '<button type="button" onclick="miMove(' + i + ',-1)"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>' +
                 '<button type="button" onclick="miMove(' + i + ',1)"' + (i === state.images.length - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button>' +
@@ -11722,6 +11788,71 @@ function calculatePreviewTotals() {
               '</div></div>';
           }).join("");
         }
+        function prodName(p) {
+          var n = p && p.name;
+          if (!n) return "";
+          return (typeof n === "string") ? n : (n.ar || n.en || "");
+        }
+        window.miSelect = function (i) {
+          state.sel = i;
+          renderList();
+          window.miItemsRender();
+        };
+        window.miItemsRender = function () {
+          var wrap = $("mi-items-wrap");
+          if (!wrap) return;
+          var im = state.images[state.sel];
+          if (!im) { wrap.style.display = "none"; return; }
+          wrap.style.display = "";
+          $("mi-items-thumb").src = im.url;
+          $("mi-items-num").textContent = "— صورة " + (state.sel + 1);
+          var picked = (im.productIds || []).length;
+          $("mi-items-sub").textContent = picked
+            ? picked + " صنف مختار. العميل هيشوفهم بأسعارهم العادية."
+            : "لسه مفيش أصناف على الصورة دي — العميل هيشوف الصورة بس.";
+          var ids = im.productIds || [];
+          var chips = $("mi-items-picked");
+          if (chips) {
+            chips.innerHTML = ids.length
+              ? ids.map(function (id) {
+                  var pr = state.products.filter(function (x) { return x._id === id; })[0];
+                  var nm = pr ? prodName(pr) : id;
+                  return '<span class="mi-chip">' + esc(nm) + '<button type="button" onclick="miItemToggle(\'' + id + '\')" aria-label="remove">&times;</button></span>';
+                }).join("")
+              : '<span class="mi-chips-empty">لسه مختارتش أصناف — علّم على الأصناف اللي العرض بيبيعها من تحت.</span>';
+          }
+          var q = ($("mi-items-search").value || "").trim().toLowerCase();
+          var list = (state.products || []).filter(function (p) {
+            if (!q) return true;
+            return (prodName(p) + " " + (p.category || "")).toLowerCase().indexOf(q) > -1;
+          });
+          var box = $("mi-items-list");
+          if (!(state.products || []).length) { box.innerHTML = '<div class="mi-prod-empty">مفيش أصناف في المنيو لسه</div>'; return; }
+          if (!list.length) { box.innerHTML = '<div class="mi-prod-empty">مفيش صنف بالاسم ده</div>'; return; }
+          var picked = list.filter(function (p) { return (im.productIds || []).indexOf(p._id) > -1; });
+          var others = list.filter(function (p) { return (im.productIds || []).indexOf(p._id) === -1; });
+          if (picked.length) list = picked.concat(others); else list = others;
+          var html = "", lastCat = null;
+          list.forEach(function (p) {
+            var isPicked = (im.productIds || []).indexOf(p._id) > -1;
+            if (isPicked && lastCat !== "__picked") { html += '<div class="mi-cat">المختار</div>'; lastCat = "__picked"; }
+            if (!isPicked && p.category !== lastCat) { html += '<div class="mi-cat">' + esc(p.category || "") + '</div>'; lastCat = p.category; }
+            var on = (im.productIds || []).indexOf(p._id) > -1;
+            html += '<label class="mi-prod"><input type="checkbox"' + (on ? ' checked' : '') +
+              ' onchange="miItemToggle(\'' + p._id + '\')"><span class="mi-prod-n">' + esc(prodName(p)) + '</span>' +
+              '<span class="mi-prod-p">' + (Number(p.price) || 0) + ' ج.م</span></label>';
+          });
+          box.innerHTML = html;
+        };
+        window.miItemToggle = function (id) {
+          var im = state.images[state.sel];
+          if (!im) return;
+          im.productIds = Array.isArray(im.productIds) ? im.productIds : [];
+          var k = im.productIds.indexOf(id);
+          if (k > -1) im.productIds.splice(k, 1); else im.productIds.push(id);
+          renderList(); window.miItemsRender(); window.miPreview();
+          window.miSave(true);
+        };
         window.miPreview = function () {
           var t = ($("mi-title").value || "").trim();
           var m = ($("mi-message").value || "").trim();
@@ -11729,16 +11860,18 @@ function calculatePreviewTotals() {
           var pop = $("mi-pop-prev"), sec = $("mi-sec-prev");
           var first = state.images[0];
           pop.innerHTML = !first
-            ? '<div class="mi-empty" style="border:0;padding:26px 14px">ضيف صورة عشان تشوف شكل البوب أب</div>'
+            ? '<div class="mi-prev-empty" onclick="document.getElementById(\'mi-file\').click()"><i class="fas fa-image"></i><b>ارفع أول صورة</b><span>و هتشوف شكل البوب أب هنا زي ما العميل هيشوفه</span></div>'
             : '<span class="mi-pop-pill">عرض</span><img src="' + esc(first.url) + '" alt="">' +
               '<div class="mi-pop-body"><div class="mi-pop-t">' + esc(t || secTitle()) + '</div>' +
               (m ? '<div class="mi-pop-m">' + esc(m) + '</div>' : '') +
-              '<button type="button" class="mi-pop-btn">شوف العروض</button></div>';
+              '<button type="button" class="mi-pop-btn">اطلب العرض</button>' +
+              '<div style="font-size:11px;color:var(--secondary);margin-top:8px;text-align:center">' +
+                ((first.productIds || []).length ? (first.productIds.length + ' أصناف بأسعارها العادية') : 'من غير أصناف — الزرار مش هيظهر') + '</div></div>';
           sec.innerHTML = '<div class="mi-sec-head"><span class="mi-sec-badge"><i class="fas fa-tags"></i></span>' +
             '<div><div class="mi-sec-t">' + esc(secTitle()) + '</div>' + (m ? '<div class="mi-sec-s">' + esc(m) + '</div>' : '') + '</div></div>' +
             '<div class="mi-sec-rail">' + (state.images.length
               ? state.images.slice(0, 4).map(function (im) { return '<img src="' + esc(im.url) + '" alt="">'; }).join("")
-              : '<div class="mi-empty" style="border:0;padding:18px 10px;font-size:11.5px">مفيش صور لسه</div>') + '</div>';
+              : '<div class="mi-prev-empty" style="flex:1;padding:20px 12px" onclick="document.getElementById(\'mi-file\').click()"><i class="fas fa-image"></i><b>ارفع أول صورة</b><span>القسم هيظهر هنا بعد الرفع</span></div>') + '</div>';
         };
         window.miLoad = async function () {
           var id = rId();
@@ -11755,16 +11888,25 @@ function calculatePreviewTotals() {
               sectionTitle: typeof m.sectionTitle === "string" ? m.sectionTitle : "العروض",
               images: (Array.isArray(m.images) ? m.images : [])
                 .filter(function (x) { return x && typeof x.url === "string" && x.url; })
-                .map(function (x) { return { id: x.id || "", url: x.url }; })
+                .map(function (x) { return { id: x.id || "", url: x.url, productIds: (Array.isArray(x.productIds) ? x.productIds : []).slice() }; }),
+              products: state.products || [],
+              sel: 0
             };
+            if (!state.products.length) {
+              try {
+                var pr = await fetch("/api/v1/products/restaurant/" + id, { headers: { Authorization: "Bearer " + token } });
+                var pj = await pr.json();
+                state.products = (pj && pj.data && Array.isArray(pj.data.products)) ? pj.data.products : [];
+              } catch (e) { state.products = []; }
+            }
             $("mi-enabled").checked = state.enabled;
             $("mi-title").value = state.title;
             $("mi-message").value = state.message;
             $("mi-section-title").value = state.sectionTitle === "العروض" ? "" : state.sectionTitle;
-            renderList(); stateUI(); window.miPreview();
+            renderList(); stateUI(); window.miPreview(); window.miItemsRender();
           } catch (e) {}
         };
-        window.miSave = async function () {
+        window.miSave = async function (quiet) {
           var id = rId();
           if (!id) return;
           state.enabled = $("mi-enabled").checked;
@@ -11773,7 +11915,7 @@ function calculatePreviewTotals() {
           state.sectionTitle = ($("mi-section-title").value || "").trim().slice(0, 40) || "العروض";
           if (state.enabled && !state.images.length) {
             state.enabled = false; $("mi-enabled").checked = false;
-            Swal.fire({ toast: true, position: "top", icon: "info", title: "ضيف صورة الأول عشان المفتاح يشتغل", showConfirmButton: false, timer: 2200 });
+            Swal.fire({ toast: true, position: "top", icon: "info", title: "ارفع صورة الأول، بعدها المفتاح يتفتح", showConfirmButton: false, timer: 2400 });
           }
           if (!state.images.length) { state.enabled = false; $("mi-enabled").checked = false; }
           stateUI(); window.miPreview();
@@ -11781,15 +11923,19 @@ function calculatePreviewTotals() {
             var res = await fetch("/api/v1/restaurants/" + id, {
               method: "PATCH",
               headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-              body: JSON.stringify({ menuImages: { enabled: state.enabled, title: state.title, message: state.message, sectionTitle: state.sectionTitle, images: state.images } })
+              body: JSON.stringify({ menuImages: { enabled: state.enabled, title: state.title, message: state.message, sectionTitle: state.sectionTitle, images: state.images.map(function (im) { return { id: im.id, url: im.url, productIds: im.productIds || [] }; }) } })
             });
             var d = await res.json().catch(function () { return {}; });
             if (!res.ok) { Swal.fire("خطأ", d.message || "مقدرتش أحفظ صور المنيو", "error"); return; }
-            Swal.fire({ toast: true, position: "top", icon: "success", title: state.enabled ? "صور المنيو اتفعّلت" : "صور المنيو اتقفلت", showConfirmButton: false, timer: 1500 });
+            if (quiet !== true) Swal.fire({ toast: true, position: "top", icon: "success", title: state.enabled ? "صور المنيو اتفعّلت" : "صور المنيو اتقفلت", showConfirmButton: false, timer: 1500 });
           } catch (e) { Swal.fire("خطأ", "فشل الاتصال بالسيرفر", "error"); }
         };
-        window.miUpload = async function (input) {
-          var files = Array.prototype.slice.call((input && input.files) || []);
+        window.miUpload = function (input) {
+          window.miUploadFiles(Array.prototype.slice.call((input && input.files) || []));
+          if (input) input.value = "";
+        };
+        window.miUploadFiles = async function (files) {
+          files = Array.prototype.slice.call(files || []);
           if (!files.length) return;
           var btn = $("mi-add-btn"), old = btn.innerHTML;
           btn.disabled = true;
@@ -11802,12 +11948,13 @@ function calculatePreviewTotals() {
               var res = await fetch("/api/v1/menu-images/upload", { method: "POST", headers: { Authorization: "Bearer " + token }, body: fd });
               var d = await res.json().catch(function () { return {}; });
               if (!res.ok || !d.url) { Swal.fire("خطأ", d.message || "فشل رفع الصورة", "error"); break; }
-              state.images.push({ id: "mi_" + Date.now().toString(36) + i, url: d.url });
-              renderList(); window.miPreview();
+              state.images.push({ id: "mi_" + Date.now().toString(36) + i, url: d.url, productIds: [] });
+              renderList(); stateUI(); window.miItemsRender(); window.miPreview();
             } catch (e) { Swal.fire("خطأ", "فشل الاتصال بالسيرفر", "error"); break; }
           }
           btn.innerHTML = old; btn.disabled = false;
-          if (input) input.value = "";
+          state.sel = Math.max(0, state.images.length - 1);
+          renderList(); window.miItemsRender();
           await window.miSave();
         };
         window.miMove = function (i, dir) {
@@ -11816,11 +11963,29 @@ function calculatePreviewTotals() {
           var t = state.images[i]; state.images[i] = state.images[j]; state.images[j] = t;
           renderList(); window.miPreview(); window.miSave();
         };
+        function wireDrop() {
+          var drop = $("mi-drop");
+          if (!drop || drop.dataset.wired) return;
+          drop.dataset.wired = "1";
+          ["dragenter", "dragover"].forEach(function (ev) {
+            drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); });
+          });
+          ["dragleave", "drop"].forEach(function (ev) {
+            drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); });
+          });
+          drop.addEventListener("drop", function (e) {
+            var files = e.dataTransfer && e.dataTransfer.files;
+            if (files && files.length) window.miUploadFiles(files);
+          });
+        }
+        document.addEventListener("DOMContentLoaded", wireDrop);
+        setTimeout(wireDrop, 300);
         window.miDelete = async function (i) {
           var r = await Swal.fire({ title: "حذف الصورة؟", icon: "warning", showCancelButton: true, confirmButtonText: "حذف", cancelButtonText: "إلغاء" });
           if (!r.isConfirmed) return;
           state.images.splice(i, 1);
-          renderList(); window.miPreview(); window.miSave();
+          if (state.sel >= state.images.length) state.sel = Math.max(0, state.images.length - 1);
+          renderList(); window.miItemsRender(); window.miPreview(); window.miSave();
         };
       })();
     </script>
